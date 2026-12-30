@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>차파트너스 인천운수사 노선도</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <style>
+    @import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css');
+
+    :root {
+      --bg: #f8fafc;
+      --panel: rgba(255, 255, 255, 0.96);
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --accent: #1d63dc;
+      --accent-soft: #eff6ff;
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Malgun Gothic', sans-serif;
+      color: var(--text);
+      background: #e2e8f0;
+    }
+
+    #app { display: flex; width: 100%; height: 100%; position: relative; }
+
+    /* Sidebar */
+    #sidebar {
+      width: 390px;
+      min-width: 340px;
+      max-width: 92vw;
+      height: 100%;
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 1000;
+      box-shadow: 4px 0 24px rgba(15, 23, 42, 0.08);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #sidebar.collapsed {
+      margin-left: -390px;
+    }
+
+    .sb-header {
+      padding: 16px 18px 12px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%);
+      color: #fff;
+      flex-shrink: 0;
+    }
+    .sb-title-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .sb-title {
+      font-size: 17px; font-weight: 800; letter-spacing: -0.3px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .sb-subtitle {
+      font-size: 11.5px; color: #cbd5e1; margin-top: 4px;
+    }
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      margin-top: 12px;
+    }
+    .kpi-card {
+      background: rgba(255,255,255,0.11);
+      border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 9px;
+      padding: 6px 8px;
+      text-align: center;
+    }
+    .kpi-val { font-size: 14px; font-weight: 800; color: #fff; line-height: 1.2; }
+    .kpi-lbl { font-size: 10px; color: #cbd5e1; margin-top: 2px; }
+
+    /* Controls */
+    .sb-controls {
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--border);
+      background: #fff;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+    .search-wrap { position: relative; }
+    .search-input {
+      width: 100%;
+      padding: 9px 32px 9px 34px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(29, 99, 220, 0.12);
+    }
+    .search-icon {
+      position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
+      color: var(--muted); font-size: 14px; pointer-events: none;
+    }
+    .search-clear {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: 15px; display: none; padding: 2px 4px;
+    }
+
+    .control-row {
+      display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    }
+    .select-box {
+      flex: 1;
+      min-width: 110px;
+      padding: 6px 8px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 12px;
+      font-family: inherit;
+      background: #f8fafc;
+      color: var(--text);
+      cursor: pointer;
+    }
+    .seg-group {
+      display: flex; background: #f1f5f9; border-radius: 8px; padding: 2px; gap: 2px;
+      width: 100%;
+    }
+    .seg-btn {
+      flex: 1; border: none; background: transparent; padding: 5px 6px;
+      border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--muted);
+      cursor: pointer; transition: all 0.15s; font-family: inherit;
+    }
+    .seg-btn.active {
+      background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    }
+
+    .chip-section-label {
+      font-size: 11px; font-weight: 700; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .chip-actions button {
+      background: none; border: none; color: var(--accent); font-size: 11px;
+      font-weight: 600; cursor: pointer; padding: 1px 4px; font-family: inherit;
+    }
+    .chip-actions button:hover { text-decoration: underline; }
+
+    .chips {
+      display: flex; flex-wrap: wrap; gap: 5px;
+      max-height: 86px; overflow-y: auto;
+    }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-size: 11.5px; font-weight: 600;
+      cursor: pointer;
+      transition: all 0.14s;
+      user-select: none;
+    }
+    .chip .dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    }
+    .chip.inactive {
+      opacity: 0.42; background: #f1f5f9;
+    }
+    .chip:hover { border-color: #94a3b8; }
+
+    /* Route list */
+    .route-list-header {
+      padding: 7px 14px;
+      background: #f8fafc;
+      border-bottom: 1px solid var(--border);
+      font-size: 11.5px; color: var(--muted);
+      display: flex; justify-content: space-between; align-items: center;
+      flex-shrink: 0;
+    }
+    .route-list {
+      flex: 1; overflow-y: auto; padding: 8px 10px 16px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .route-item {
+      display: flex; align-items: center; gap: 9px;
+      padding: 9px 10px;
+      border-radius: 11px;
+      border: 1.5px solid #edf2f7;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.14s;
+    }
+    .route-item:hover {
+      border-color: #cbd5e1;
+      transform: translateY(-1px);
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
+    }
+    .route-item.selected {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      box-shadow: 0 4px 14px rgba(29, 99, 220, 0.15);
+    }
+    .route-item input[type="checkbox"] {
+      width: 15px; height: 15px; cursor: pointer; accent-color: var(--accent); flex-shrink: 0;
+    }
+    .route-badge {
+      min-width: 58px;
+      padding: 4px 7px;
+      border-radius: 7px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12.5px;
+      text-align: center;
+      letter-spacing: -0.3px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.12);
+    }
+    .route-info { flex: 1; min-width: 0; }
+    .route-endpoints {
+      font-size: 12.5px; font-weight: 700; color: var(--text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .route-meta-line {
+      font-size: 11px; color: var(--muted); margin-top: 2px;
+      display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+    }
+    .tag-pill {
+      padding: 1px 5px; border-radius: 4px; background: #f1f5f9;
+      font-size: 10px; font-weight: 600; color: #475569;
+    }
+
+    /* Map container */
+    #map-wrap { flex: 1; position: relative; height: 100%; }
+    #map { width: 100%; height: 100%; }
+
+    /* Floating map controls */
+    .toggle-sb-btn {
+      position: absolute; top: 14px; left: 14px; z-index: 950;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px 12px;
+      font-size: 12.5px; font-weight: 700; color: var(--text);
+      cursor: pointer; box-shadow: var(--shadow);
+      display: flex; align-items: center; gap: 6px;
+      font-family: inherit;
+    }
+    .toggle-sb-btn:hover { background: #fff; }
+
+    .region-bar {
+      position: absolute; top: 14px; left: 114px; right: 16px; z-index: 900;
+      display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none;
+    }
+    .region-btn {
+      pointer-events: auto;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 999px; padding: 6px 11px;
+      font-size: 12px; font-weight: 700; color: #334155;
+      cursor: pointer; box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+      transition: all 0.14s; font-family: inherit;
+    }
+    .region-btn:hover { background: #1e293b; color: #fff; border-color: #1e293b; }
+
+    .map-tools {
+      position: absolute; bottom: 24px; left: 14px; z-index: 900;
+      display: flex; gap: 6px; flex-wrap: wrap; align-items: center;
+    }
+    .tool-pill {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 11px;
+      font-size: 12px; font-weight: 700; color: var(--text);
+      cursor: pointer; box-shadow: var(--shadow);
+      display: inline-flex; align-items: center; gap: 5px;
+      font-family: inherit;
+    }
+    .tool-pill.active {
+      background: #0f172a; color: #fff; border-color: #0f172a;
+    }
+    .tool-select {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 10px;
+      font-size: 12px; font-weight: 700; color: var(--text);
+      box-shadow: var(--shadow); cursor: pointer; font-family: inherit;
+    }
+
+    /* Legend */
+    .legend-box {
+      position: absolute; bottom: 24px; right: 14px; z-index: 900;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 12px;
+      box-shadow: var(--shadow);
+      max-width: 240px; font-size: 11.5px;
+    }
+    .legend-title { font-weight: 800; font-size: 12px; margin-bottom: 6px; color: var(--text); }
+    .legend-grid { display: flex; flex-wrap: wrap; gap: 5px 10px; }
+    .legend-item { display: flex; align-items: center; gap: 5px; font-weight: 600; color: #334155; }
+    .legend-swatch { width: 16px; height: 6px; border-radius: 3px; border: 1px solid rgba(0,0,0,0.18); flex-shrink: 0; }
+
+    /* Detail Drawer */
+    #detail-card {
+      position: absolute; top: 64px; right: 16px; z-index: 960;
+      width: 350px; max-width: calc(100vw - 32px);
+      max-height: calc(100vh - 150px);
+      overflow-y: auto;
+      background: rgba(255, 255, 255, 0.98);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 18px 45px rgba(15, 23, 42, 0.2);
+      display: none;
+      backdrop-filter: blur(8px);
+    }
+    #detail-card.open { display: block; animation: slideIn 0.2s ease-out; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .dc-head {
+      padding: 14px 16px;
+      color: #fff;
+      border-radius: 15px 15px 0 0;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+    }
+    .dc-route-num { font-size: 24px; font-weight: 900; line-height: 1.1; }
+    .dc-sub { font-size: 12px; opacity: 0.92; margin-top: 3px; font-weight: 600; }
+    .dc-close {
+      background: rgba(255,255,255,0.22); border: none; color: #fff;
+      width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+      font-size: 16px; font-weight: 700; flex-shrink: 0;
+    }
+    .dc-close:hover { background: rgba(255,255,255,0.35); }
+    .dc-body { padding: 14px 16px 16px; }
+    .dc-endpoints {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 11px;
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .dc-ep-row { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; }
+    .ep-tag {
+      padding: 2px 6px; border-radius: 5px; font-size: 10.5px; font-weight: 800; color: #fff; flex-shrink: 0;
+    }
+    .ep-start { background: #16a34a; }
+    .ep-end { background: #dc2626; }
+
+    .dc-stats {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 12px;
+    }
+    .dc-stat {
+      background: #f8fafc; border-radius: 10px; padding: 8px 10px; border: 1px solid #eef2f7;
+    }
+    .dc-stat-k { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+    .dc-stat-v { font-size: 13.5px; font-weight: 800; color: var(--text); margin-top: 2px; }
+
+    .dc-section-title {
+      font-size: 11.5px; font-weight: 800; color: #475569; margin: 13px 0 6px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .dc-waypoints {
+      display: flex; flex-wrap: wrap; gap: 4px;
+    }
+    .wp-chip {
+      font-size: 11px; padding: 3px 7px; border-radius: 6px;
+      background: #f1f5f9; color: #334155; font-weight: 600;
+    }
+    .dc-actions {
+      display: flex; gap: 8px; margin-top: 14px;
+    }
+    .dc-btn {
+      flex: 1; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: #fff; font-size: 12px; font-weight: 700; cursor: pointer;
+      font-family: inherit; color: var(--text);
+    }
+    .dc-btn.primary { background: #0f172a; color: #fff; border-color: #0f172a; }
+    .dc-btn:hover { opacity: 0.9; }
+
+    /* Custom Map Labels & Markers */
+    .route-pill-label {
+      background: transparent; border: none; box-shadow: none;
+    }
+    .route-pill-inner {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 6px;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      line-height: 1.25;
+      white-space: nowrap;
+      border: 1.5px solid #fff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      text-align: center;
+      transform: translate(-50%, -50%);
+    }
+    .terminal-marker-inner {
+      display: flex; align-items: center; gap: 4px;
+      padding: 3px 8px; border-radius: 999px;
+      color: #fff; font-weight: 800; font-size: 11.5px;
+      white-space: nowrap; border: 2px solid #fff;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+      transform: translate(-50%, -115%);
+    }
+
+    /* Animated flow for selected route */
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -40; }
+    }
+    .animated-flow {
+      animation: dashFlow 1.2s linear infinite;
+    }
+
+    .leaflet-tooltip.bus-tooltip {
+      background: rgba(15, 23, 42, 0.94);
+      border: none;
+      border-radius: 9px;
+      color: #fff;
+      padding: 7px 10px;
+      font-family: inherit;
+      font-size: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.25);
+    }
+    .leaflet-tooltip-top.bus-tooltip::before { border-top-color: rgba(15, 23, 42, 0.94); }
+
+    @media (max-width: 768px) {
+      #sidebar { position: absolute; left: 0; top: 0; bottom: 0; width: 320px; }
+      #sidebar.collapsed { margin-left: 0; transform: translateX(-100%); }
+      .region-bar { left: 105px; }
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="sb-header">
+      <div class="sb-title-row">
+        <div class="sb-title">🚌 차파트너스 인천운수사 노선도</div>
+        <span style="font-size:11px;background:rgba(255,255,255,0.18);padding:3px 8px;border-radius:999px;font-weight:700;">총 51개 노선</span>
+      </div>
+      <div class="sb-subtitle">9개 운수사 · 10개 관할관청 실제 도로 기반 인터랙티브 지도</div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="kpi-val" id="kpi-routes">51</div><div class="kpi-lbl">표시 노선</div></div>
+        <div class="kpi-card"><div class="kpi-val" id="kpi-buses">642</div><div class="kpi-lbl">인가 대수</div></div>
+        <div class="kpi-card"><div class="kpi-val" id="kpi-dist">50.6km</div><div class="kpi-lbl">평균 거리</div></div>
+        <div class="kpi-card"><div class="kpi-val" id="kpi-int">18분</div><div class="kpi-lbl">평균 최소배차</div></div>
+      </div>
+    </div>
+
+    <div class="sb-controls">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" class="search-input" placeholder="노선번호, 기점·종점, 회사명 검색 (예: 800, 송도, 강화)" />
+        <button id="search-clear" class="search-clear" title="지우기">✕</button>
+      </div>
+
+      <div class="control-row">
+        <select id="district-filter" class="select-box">
+          <option value="ALL">전체 관할관청 (10)</option>
+        </select>
+        <select id="type-filter" class="select-box">
+          <option value="ALL">전체 노선유형 (7)</option>
+        </select>
+      </div>
+
+      <div>
+        <div class="chip-section-label" style="margin-bottom:5px;">
+          <span>색상 분류 기준</span>
+        </div>
+        <div class="seg-group" id="color-mode-seg">
+          <button class="seg-btn active" data-mode="company">운수회사별 (9)</button>
+          <button class="seg-btn" data-mode="type">인천 버스도색</button>
+          <button class="seg-btn" data-mode="district">관할관청별</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="chip-section-label" style="margin-bottom:5px;">
+          <span>운수회사 필터</span>
+          <span class="chip-actions">
+            <button id="btn-comp-all">전체선택</button>
+            <button id="btn-comp-none">전체해제</button>
+          </span>
+        </div>
+        <div class="chips" id="company-chips"></div>
+      </div>
+    </div>
+
+    <div class="route-list-header">
+      <span id="list-count-text">51개 노선 표시 중 (클릭: 확대 · 체크: 다중 비교)</span>
+      <span class="chip-actions">
+        <button id="btn-show-all-checked">체크 초기화</button>
+      </span>
+    </div>
+    <div class="route-list" id="route-list"></div>
+  </aside>
+
+  <main id="map-wrap">
+    <div id="map"></div>
+
+    <button class="toggle-sb-btn" id="toggle-sb-btn">☰ 목록 접기</button>
+
+    <div class="region-bar">
+      <button class="region-btn" data-view="all">인천 전체</button>
+      <button class="region-btn" data-view="ganghwa">강화군</button>
+      <button class="region-btn" data-view="geomdan">검단·청라</button>
+      <button class="region-btn" data-view="bupyeong">계양·부평</button>
+      <button class="region-btn" data-view="jemulpo">제물포·구도심</button>
+      <button class="region-btn" data-view="songdo">송도·연수</button>
+      <button class="region-btn" data-view="namdong">남동·서창</button>
+      <button class="region-btn" data-view="seoul">서울·광역 방면</button>
+    </div>
+
+    <div id="detail-card">
+      <div class="dc-head" id="dc-head">
+        <div>
+          <div class="dc-route-num" id="dc-route-num">-</div>
+          <div class="dc-sub" id="dc-sub">-</div>
+        </div>
+        <button class="dc-close" id="dc-close" title="닫기">✕</button>
+      </div>
+      <div class="dc-body" id="dc-body"></div>
+    </div>
+
+    <div class="map-tools">
+      <select id="basemap-select" class="tool-select" title="배경 지도 스타일">
+        <option value="google_kr">🗺️ 한글 도로 지도 (기본)</option>
+        <option value="osm_hot">🎨 파스텔 지도 (OSM)</option>
+        <option value="esri_light">⬜ 미니멀 라이트 (노선 강조)</option>
+        <option value="esri_dark">🌙 야간 다크 (네온 효과)</option>
+        <option value="google_hyb">🛰️ 위성 하이브리드 지도</option>
+      </select>
+      <button class="tool-pill active" id="btn-toggle-labels">🏷️ 노선번호 라벨</button>
+      <button class="tool-pill" id="btn-isolate-toggle">🎯 선택 노선만 집중</button>
+      <button class="tool-pill" id="btn-reset-view">↺ 전체 보기</button>
+    </div>
+
+    <div class="legend-box" id="legend-box">
+      <div class="legend-title" id="legend-title">범례 · 운수회사별</div>
+      <div class="legend-grid" id="legend-grid"></div>
+    </div>
+  </main>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script>
+const ROUTES = [{"id":1,"company":"강화교통","route":"17","licensed":10,"spare":1,"authorized":10,"distance_km":40.81,"duration_min":186,"daily_trips":56,"trips_per_bus":5.6,"daily_km_per_bus":245,"daily_hr_per_bus":17.4,"stops":127,"origin":"마전지구버스차고지","dest":"서인천세무서","district":"서구","min_interval":16,"max_interval":21,"origin_first":"04:50","origin_last":"22:30","dest_first":"05:30","dest_last":"23:40","busType":"간선","source":"osrm","chains":[[[37.6008,126.66348],[37.60103,126.66339],[37.60095,126.66265],[37.60012,126.6619],[37.59933,126.66324],[37.59834,126.66623],[37.59725,126.66765],[37.59684,126.66729],[37.59417,126.66702],[37.59367,126.67318],[37.59323,126.6738],[37.59157,126.67317],[37.59028,126.6734],[37.5875,126.67506],[37.58391,126.67626],[37.58061,126.67537],[37.57645,126.67526],[37.57578,126.67534],[37.57317,126.67641],[37.56747,126.67652],[37.56567,126.67733],[37.56572,126.67753],[37.56801,126.67664],[37.56829,126.6763],[37.56841,126.67307],[37.56817,126.67014],[37.56829,126.6763],[37.56719,126.67646],[37.56567,126.67733],[37.56477,126.67751],[37.5563,126.67723],[37.55615,126.67645],[37.55679,126.67647],[37.55678,126.67749],[37.56467,126.67772],[37.56572,126.67753],[37.56157,126.67758],[37.55219,126.67713],[37.55253,126.66389],[37.54043,126.66341],[37.54042,126.65973],[37.53181,126.65973],[37.5318,126.65646],[37.53619,126.65645],[37.53619,126.63656],[37.53418,126.63657],[37.53418,126.63716],[37.53357,126.63741],[37.5336,126.63976],[37.53419,126.63995],[37.53419,126.6406],[37.53598,126.64061],[37.53609,126.65329],[37.53524,126.65328],[37.53513,126.65243],[37.53549,126.65222]]],"startCoord":[37.6008,126.66348],"endCoord":[37.53549,126.65222],"waypoints":["마전지구버스차고지","마전역","완정역","독정역","검암역입구","검바위역","청라1동행정복지센터","청라호수공원","서인천세무서"]},{"id":2,"company":"강화교통","route":"60-5","licensed":5,"spare":0,"authorized":5,"distance_km":129,"duration_min":272,"daily_trips":17,"trips_per_bus":3.4,"daily_km_per_bus":516,"daily_hr_per_bus":15.4,"stops":80,"origin":"강화터미널","dest":"롯데몰.김포공항","district":"강화군","min_interval":45,"max_interval":65,"origin_first":"04:50","origin_last":"21:00","dest_first":"06:50","dest_last":"22:40","busType":"좌석","source":"osrm","chains":[[[37.74249,126.48999],[37.74157,126.49126],[37.7383,126.48844],[37.73724,126.48813],[37.73637,126.48827],[37.73476,126.48912],[37.73253,126.48962],[37.72985,126.48947],[37.72854,126.48871],[37.72691,126.48674],[37.72503,126.48248],[37.72304,126.47986],[37.72102,126.47785],[37.71999,126.47591],[37.71889,126.47532],[37.7172,126.47213],[37.71503,126.46939],[37.71412,126.46557],[37.71401,126.46407],[37.71292,126.4615],[37.71196,126.45399],[37.71073,126.45144],[37.70902,126.44988],[37.70746,126.44703],[37.70589,126.44816],[37.70524,126.44916],[37.70384,126.44977],[37.7031,126.44726],[37.70384,126.44977],[37.70524,126.44916],[37.70589,126.44816],[37.70746,126.44703],[37.70466,126.44226],[37.70253,126.438],[37.70065,126.43515],[37.69952,126.43215],[37.6991,126.42986],[37.6979,126.42826],[37.69661,126.42506],[37.69604,126.42439],[37.69498,126.4239],[37.69325,126.42015],[37.69228,126.41907],[37.69029,126.41926],[37.68865,126.4189],[37.68799,126.41916],[37.68752,126.42132],[37.68683,126.42096],[37.68573,126.42139],[37.68504,126.42115],[37.68481,126.42212],[37.68421,126.42293],[37.6848,126.42405],[37.68472,126.42533],[37.68327,126.42904],[37.68257,126.432],[37.68129,126.43489],[37.68073,126.4351],[37.68,126.43433],[37.67902,126.43462],[37.68,126.43433],[37.68057,126.43502],[37.68121,126.43499],[37.68257,126.432],[37.68327,126.42904],[37.68472,126.42533],[37.6848,126.42405],[37.68421,126.42293],[37.68481,126.42212],[37.68544,126.41915],[37.68439,126.41873],[37.68373,126.41886],[37.68273,126.41961],[37.6818,126.41962],[37.68062,126.4189],[37.67954,126.41738],[37.67682,126.41573],[37.67581,126.41483],[37.67156,126.4142],[37.67102,126.41441],[37.66951,126.4158],[37.66756,126.41814],[37.66579,126.41973],[37.66179,126.42163],[37.66091,126.4224],[37.65915,126.42597],[37.65584,126.42749],[37.65524,126.42742],[37.65376,126.42641],[37.65179,126.42585],[37.64333,126.422],[37.64166,126.42793],[37.63682,126.42569],[37.63525,126.42607],[37.63427,126.42576],[37.63482,126.42763],[37.6348,126.43109],[37.63389,126.4324],[37.63198,126.4332],[37.63006,126.43642],[37.63038,126.44004],[37.63125,126.44335],[37.62998,126.44813],[37.63026,126.44933],[37.63173,126.45212],[37.63195,126.4541],[37.63485,126.46524],[37.63468,126.46766],[37.63488,126.46881],[37.63457,126.47199],[37.63551,126.47327],[37.63586,126.47502],[37.63751,126.4782],[37.6376,126.47995],[37.63858,126.48258],[37.64,126.48568],[37.64178,126.4881],[37.64191,126.48999],[37.64158,126.48999],[37.64158,126.48941],[37.64158,126.48999],[37.64191,126.48999],[37.64195,126.49178],[37.63817,126.49331],[37.63729,126.49345],[37.63525,126.49214],[37.63191,126.49145],[37.62948,126.49033],[37.62849,126.49012],[37.62695,126.49063],[37.62555,126.4924],[37.62466,126.49421],[37.62431,126.49592],[37.62433,126.49716],[37.62498,126.50056],[37.62494,126.5021],[37.62271,126.51076],[37.62246,126.51271],[37.624,126.52525],[37.62467,126.52761],[37.62569,126.52961],[37.63668,126.54723],[37.63739,126.54785],[37.64474,126.55204],[37.64561,126.5532],[37.64587,126.55502],[37.64567,126.56296],[37.64875,126.57166],[37.64913,126.57354],[37.64819,126.58298],[37.64728,126.58285],[37.64361,126.58124],[37.64308,126.58196],[37.64231,126.58392],[37.6425,126.58514],[37.64298,126.58634],[37.64277,126.58667],[37.64159,126.58728],[37.64146,126.58796],[37.64176,126.58845],[37.64146,126.58796],[37.64159,126.58728],[37.64277,126.58667],[37.64298,126.58634],[37.6425,126.58514],[37.64231,126.58392],[37.64308,126.58196],[37.64361,126.58124],[37.64728,126.58285],[37.64819,126.58298],[37.6482,126.58409],[37.64864,126.58529],[37.65089,126.58915],[37.65271,126.59137],[37.65349,126.59269],[37.65382,126.59387],[37.65387,126.59801],[37.65571,126.60502],[37.65565,126.60661],[37.6549,126.6111],[37.65521,126.61674],[37.65707,126.61657],[37.65839,126.61746],[37.6635,126.62622],[37.6654,126.63151],[37.66583,126.63331],[37.66621,126.63828],[37.66751,126.6445],[37.66749,126.64588],[37.66699,126.64737],[37.66739,126.64887],[37.66328,126.65702],[37.66294,126.65819],[37.66247,126.66232],[37.66074,126.66552],[37.65955,126.66664],[37.65532,126.66889],[37.64937,126.67516],[37.65308,126.681],[37.65358,126.6824],[37.65375,126.68381],[37.65602,126.68361],[37.65601,126.68524],[37.6556,126.68744],[37.65288,126.69386],[37.65297,126.69504],[37.65393,126.69738],[37.65369,126.69871],[37.65319,126.69977],[37.65272,126.70024],[37.65,126.70031],[37.6487,126.70308],[37.64692,126.70616],[37.64532,126.71072],[37.63561,126.73231],[37.63466,126.73393],[37.63255,126.7362],[37.63017,126.73989],[37.62936,126.74151],[37.62739,126.7468],[37.62606,126.74934],[37.62042,126.75793],[37.60983,126.77639],[37.60573,126.78199],[37.60472,126.78415],[37.60157,126.79287],[37.60054,126.79515],[37.59911,126.79681],[37.59523,126.79917],[37.59384,126.80041],[37.5934,126.80056],[37.59196,126.79971],[37.58982,126.79954],[37.58736,126.79791],[37.58568,126.79716],[37.58461,126.79699],[37.58334,126.79706],[37.58239,126.79742],[37.57902,126.7997],[37.57819,126.79735],[37.57843,126.79855],[37.57902,126.7997],[37.5742,126.80289],[37.56237,126.80676],[37.56196,126.80626],[37.56248,126.80131]]],"startCoord":[37.74249,126.48999],"endCoord":[37.56248,126.80131],"waypoints":["강화터미널","안양대강화","양도면사무소","화도터미널","온수리","초지대교","대곶사거리","운양역","개화역","김포공항"]},{"id":3,"company":"강화교통","route":"70","licensed":10,"spare":1,"authorized":10,"distance_km":114.7,"duration_min":335,"daily_trips":30,"trips_per_bus":3,"daily_km_per_bus":344,"daily_hr_per_bus":16.8,"stops":230,"origin":"강화터미널","dest":"한양수자인","district":"강화군","min_interval":30,"max_interval":37,"origin_first":"05:20","origin_last":"22:20","dest_first":"05:20","dest_last":"22:20","busType":"간선","source":"osrm","chains":[[[37.74249,126.48999],[37.74157,126.49126],[37.7383,126.48844],[37.73724,126.48813],[37.73637,126.48827],[37.73476,126.48912],[37.73253,126.48962],[37.72985,126.48947],[37.72913,126.48919],[37.72691,126.48674],[37.72503,126.48248],[37.72304,126.47986],[37.72102,126.47785],[37.71999,126.47591],[37.71919,126.47536],[37.71702,126.475],[37.71617,126.47547],[37.714,126.47888],[37.71252,126.48318],[37.71118,126.48361],[37.70834,126.48172],[37.70723,126.48134],[37.70618,126.48163],[37.70401,126.48289],[37.70301,126.48291],[37.70233,126.48233],[37.70159,126.48102],[37.69891,126.48087],[37.6975,126.48026],[37.69649,126.47901],[37.69375,126.47661],[37.69229,126.47677],[37.6912,126.4772],[37.68907,126.47673],[37.68677,126.47792],[37.68531,126.47964],[37.68444,126.48032],[37.68469,126.48176],[37.68408,126.48314],[37.68454,126.48379],[37.68438,126.48668],[37.6849,126.48823],[37.68475,126.48901],[37.68341,126.4884],[37.68253,126.48725],[37.68167,126.48696],[37.6815,126.48755],[37.67997,126.48537],[37.67799,126.48642],[37.67667,126.4862],[37.67614,126.48637],[37.6749,126.48709],[37.67246,126.48914],[37.6703,126.48959],[37.66889,126.49085],[37.66681,126.49188],[37.66598,126.49271],[37.66406,126.49297],[37.66248,126.49385],[37.66084,126.49329],[37.65878,126.49346],[37.65062,126.49253],[37.64967,126.49258],[37.64816,126.4932],[37.64724,126.49317],[37.64467,126.49224],[37.64195,126.49178],[37.64191,126.48999],[37.64158,126.48999],[37.64158,126.48941],[37.64158,126.48999],[37.64191,126.48999],[37.64195,126.49178],[37.638,126.49334],[37.63729,126.49345],[37.63525,126.49214],[37.63191,126.49145],[37.62864,126.49012],[37.62708,126.49054],[37.62578,126.49203],[37.62483,126.4938],[37.62437,126.4954],[37.6243,126.49687],[37.62495,126.50028],[37.62498,126.5018],[37.62271,126.51076],[37.62246,126.51271],[37.62417,126.52606],[37.62484,126.52803],[37.62569,126.52961],[37.63668,126.54723],[37.63739,126.54785],[37.64474,126.55204],[37.64561,126.5532],[37.64587,126.55502],[37.64567,126.56296],[37.64875,126.57166],[37.64913,126.57354],[37.64819,126.58298],[37.64728,126.58285],[37.64361,126.58124],[37.64308,126.58196],[37.64231,126.58392],[37.6425,126.58514],[37.64298,126.58634],[37.64277,126.58667],[37.64159,126.58728],[37.64146,126.58796],[37.64176,126.58845],[37.64146,126.58796],[37.64159,126.58728],[37.64277,126.58667],[37.64298,126.58634],[37.6425,126.58514],[37.64231,126.58392],[37.64308,126.58196],[37.64361,126.58124],[37.64728,126.58285],[37.64819,126.58298],[37.6482,126.58409],[37.64864,126.58529],[37.65089,126.58915],[37.65337,126.59241],[37.65382,126.59387],[37.65387,126.59801],[37.65571,126.60502],[37.65565,126.60661],[37.6549,126.6111],[37.65533,126.61921],[37.65439,126.6196],[37.65232,126.62111],[37.65105,126.62272],[37.65055,126.62426],[37.65107,126.62699],[37.65092,126.62725],[37.64981,126.62732],[37.64596,126.62853],[37.64532,126.62854],[37.64437,126.62905],[37.63763,126.63119],[37.63687,126.6272],[37.63329,126.62865],[37.63225,126.62887],[37.63122,126.62879],[37.63003,126.62764],[37.6267,126.63036],[37.62383,126.63101],[37.62039,126.63262],[37.6188,126.63496],[37.61757,126.63734],[37.6156,126.63877],[37.61256,126.64242],[37.60982,126.64441],[37.60601,126.64613],[37.60527,126.64674],[37.6041,126.64874],[37.60284,126.65554],[37.60239,126.65539],[37.60207,126.65649],[37.60169,126.6555],[37.60135,126.6557],[37.60017,126.65275],[37.59909,126.65128],[37.59884,126.65061],[37.59662,126.65177],[37.5902,126.65651],[37.58949,126.65747],[37.58864,126.65985],[37.58812,126.66048],[37.58732,126.66098],[37.57673,126.6632],[37.56571,126.66382],[37.56347,126.6631],[37.56266,126.66342],[37.56247,126.66421],[37.56296,126.66494],[37.56351,126.66496],[37.56491,126.66447],[37.5659,126.66445],[37.56818,126.66458],[37.56867,126.66495],[37.56901,126.66571],[37.56921,126.66923],[37.56976,126.67246],[37.56964,126.681],[37.5722,126.73904],[37.57181,126.74356],[37.5707,126.74965],[37.57012,126.75155],[37.56966,126.75209],[37.56905,126.75235],[37.5663,126.75228],[37.56212,126.75257],[37.56002,126.7524],[37.55748,126.75151],[37.55316,126.74878],[37.55189,126.74821],[37.54968,126.74765],[37.54621,126.7476],[37.54473,126.74625],[37.54299,126.74008],[37.54281,126.73859],[37.54388,126.71554],[37.54421,126.7141],[37.5461,126.70923],[37.54991,126.70228],[37.55058,126.70053],[37.55183,126.6911],[37.55219,126.67713],[37.5379,126.67648],[37.53862,126.66969],[37.54012,126.66635],[37.54037,126.66531],[37.54042,126.65973],[37.53612,126.65971],[37.53609,126.65329],[37.53524,126.65328],[37.53513,126.65243],[37.53575,126.65177],[37.53562,126.65035],[37.53534,126.65032],[37.53488,126.65077],[37.53471,126.65207],[37.53513,126.65243],[37.53524,126.65328],[37.53609,126.65329],[37.53603,126.6296],[37.53624,126.62779],[37.5361,126.62774],[37.53592,126.62924],[37.536,126.63158],[37.53619,126.63154],[37.53618,126.6305]]],"startCoord":[37.74249,126.48999],"endCoord":[37.53618,126.6305],"waypoints":["강화터미널","불은면","온수리","초지대교","대곶사거리","구래역","검단사거리역","검암역입구","서구청역","청라국제도서관","청라한양수자인"]},{"id":4,"company":"강화교통","route":"71","licensed":9,"spare":0,"authorized":9,"distance_km":122.78,"duration_min":328,"daily_trips":27,"trips_per_bus":3,"daily_km_per_bus":368,"daily_hr_per_bus":16.4,"stops":209,"origin":"강화터미널","dest":"인천아시아드주경기장(동문)","district":"강화군","min_interval":30,"max_interval":45,"origin_first":"05:10","origin_last":"22:00","dest_first":"05:40","dest_last":"22:20","busType":"간선","source":"osrm","chains":[[[37.74249,126.48999],[37.74157,126.49126],[37.7383,126.48844],[37.73724,126.48813],[37.73637,126.48827],[37.73476,126.48912],[37.73253,126.48962],[37.72985,126.48947],[37.72854,126.48871],[37.72691,126.48674],[37.72503,126.48248],[37.72304,126.47986],[37.72102,126.47785],[37.71999,126.47591],[37.71889,126.47532],[37.7172,126.47213],[37.71503,126.46939],[37.71412,126.46557],[37.71401,126.46407],[37.71292,126.4615],[37.71196,126.45399],[37.71073,126.45144],[37.70902,126.44988],[37.70746,126.44703],[37.70589,126.44816],[37.70524,126.44916],[37.70384,126.44977],[37.7031,126.44726],[37.70384,126.44977],[37.70524,126.44916],[37.70589,126.44816],[37.70746,126.44703],[37.70466,126.44226],[37.70253,126.438],[37.70065,126.43515],[37.69952,126.43215],[37.6991,126.42986],[37.6979,126.42826],[37.69661,126.42506],[37.69604,126.42439],[37.69498,126.4239],[37.69325,126.42015],[37.69228,126.41907],[37.69029,126.41926],[37.68865,126.4189],[37.68799,126.41916],[37.68752,126.42132],[37.68683,126.42096],[37.68573,126.42139],[37.68504,126.42115],[37.68481,126.42212],[37.68421,126.42293],[37.6848,126.42405],[37.68472,126.42533],[37.68327,126.42904],[37.68257,126.432],[37.68129,126.43489],[37.68073,126.4351],[37.68,126.43433],[37.67902,126.43462],[37.68,126.43433],[37.68057,126.43502],[37.68121,126.43499],[37.68257,126.432],[37.68327,126.42904],[37.68472,126.42533],[37.6848,126.42405],[37.68421,126.42293],[37.68481,126.42212],[37.68544,126.41915],[37.68439,126.41873],[37.68373,126.41886],[37.68273,126.41961],[37.6818,126.41962],[37.68062,126.4189],[37.67954,126.41738],[37.67682,126.41573],[37.67581,126.41483],[37.67156,126.4142],[37.67102,126.41441],[37.66951,126.4158],[37.66756,126.41814],[37.66579,126.41973],[37.66179,126.42163],[37.66091,126.4224],[37.65915,126.42597],[37.65584,126.42749],[37.65524,126.42742],[37.65376,126.42641],[37.65179,126.42585],[37.64333,126.422],[37.64166,126.42793],[37.63682,126.42569],[37.63525,126.42607],[37.63427,126.42576],[37.63482,126.42763],[37.6348,126.43109],[37.63389,126.4324],[37.63198,126.4332],[37.63006,126.43642],[37.63038,126.44004],[37.63125,126.44335],[37.62998,126.44813],[37.63026,126.44933],[37.63173,126.45212],[37.63195,126.4541],[37.63485,126.46524],[37.63468,126.46766],[37.63488,126.46881],[37.63457,126.47199],[37.63551,126.47327],[37.63586,126.47502],[37.63751,126.4782],[37.6376,126.47995],[37.63858,126.48258],[37.64,126.48568],[37.64178,126.4881],[37.64191,126.48999],[37.64158,126.48999],[37.64158,126.48941],[37.64158,126.48999],[37.64191,126.48999],[37.64195,126.49178],[37.63817,126.49331],[37.63729,126.49345],[37.63525,126.49214],[37.63191,126.49145],[37.62897,126.49017],[37.62754,126.49031],[37.62649,126.49105],[37.62495,126.49356],[37.6244,126.49522],[37.6243,126.49687],[37.62495,126.50028],[37.62498,126.5018],[37.62261,126.51123],[37.62253,126.51406],[37.62409,126.5257],[37.62474,126.52779],[37.62569,126.52961],[37.63668,126.54723],[37.63739,126.54785],[37.64474,126.55204],[37.64561,126.5532],[37.64587,126.55502],[37.64567,126.56296],[37.64875,126.57166],[37.64913,126.57354],[37.64819,126.58298],[37.64728,126.58285],[37.64361,126.58124],[37.64308,126.58196],[37.64231,126.58392],[37.6425,126.58514],[37.64298,126.58634],[37.64277,126.58667],[37.64159,126.58728],[37.64146,126.58796],[37.64176,126.58845],[37.64146,126.58796],[37.64159,126.58728],[37.64277,126.58667],[37.64298,126.58634],[37.6425,126.58514],[37.64231,126.58392],[37.64308,126.58196],[37.64361,126.58124],[37.64728,126.58285],[37.64819,126.58298],[37.6482,126.58409],[37.64864,126.58529],[37.65089,126.58915],[37.65337,126.59241],[37.65382,126.59387],[37.65387,126.59801],[37.65571,126.60502],[37.65565,126.60661],[37.6549,126.6111],[37.65533,126.61921],[37.65439,126.6196],[37.65232,126.62111],[37.65105,126.62272],[37.65055,126.62426],[37.65107,126.62699],[37.65092,126.62725],[37.64981,126.62732],[37.64596,126.62853],[37.64532,126.62854],[37.64437,126.62905],[37.63763,126.63119],[37.63687,126.6272],[37.63329,126.62865],[37.63225,126.62887],[37.63122,126.62879],[37.63003,126.62764],[37.6267,126.63036],[37.62383,126.63101],[37.62039,126.63262],[37.6188,126.63496],[37.61757,126.63734],[37.6156,126.63877],[37.61279,126.6422],[37.60982,126.64441],[37.60562,126.64638],[37.60455,126.64782],[37.60402,126.6491],[37.60284,126.65554],[37.60239,126.65539],[37.60207,126.65649],[37.60169,126.6555],[37.60135,126.6557],[37.6021,126.65771],[37.59933,126.66324],[37.59834,126.66623],[37.59725,126.66765],[37.59684,126.66729],[37.59417,126.66702],[37.59367,126.67318],[37.59323,126.6738],[37.59157,126.67317],[37.59028,126.6734],[37.5875,126.67506],[37.58391,126.67626],[37.58061,126.67537],[37.57645,126.67526],[37.57578,126.67534],[37.57317,126.67641],[37.56747,126.67652],[37.56567,126.67733],[37.56572,126.67753],[37.56801,126.67664],[37.56829,126.6763],[37.56843,126.67463],[37.56828,126.67012],[37.56866,126.66872],[37.56857,126.66398],[37.56924,126.6638],[37.56907,126.66417],[37.56932,126.66916],[37.56983,126.6722],[37.56964,126.681],[37.57051,126.70325],[37.57221,126.73705],[37.57194,126.74248],[37.5707,126.74965],[37.57012,126.75155],[37.56966,126.75209],[37.56905,126.75235],[37.5663,126.75228],[37.56212,126.75257],[37.56002,126.7524],[37.55748,126.75151],[37.55316,126.74878],[37.55189,126.74821],[37.54968,126.74765],[37.54621,126.7476],[37.54473,126.74625],[37.54299,126.74008],[37.54281,126.73859],[37.54388,126.71554],[37.54421,126.7141],[37.5461,126.70923],[37.54991,126.70228],[37.55058,126.70053],[37.55183,126.6911],[37.5521,126.68216],[37.54301,126.68179],[37.54288,126.68418],[37.54266,126.68432],[37.54275,126.68329],[37.54265,126.6844],[37.54288,126.68434],[37.54301,126.68179],[37.54202,126.68059],[37.5421,126.67672],[37.52967,126.67611],[37.52839,126.67637],[37.52598,126.6774],[37.52484,126.67731],[37.52516,126.66897],[37.52581,126.66271],[37.5301,126.66276],[37.5494,126.66386],[37.54939,126.66483],[37.54996,126.66674],[37.54995,126.66755],[37.54758,126.6683]]],"startCoord":[37.74249,126.48999],"endCoord":[37.54758,126.6683],"waypoints":["강화터미널","안양대강화","양도면사무소","화도터미널","온수리","초지대교","대곶사거리","구래역","검단사거리역","마전역","완정역","검암역입구","국제성모병원","가정역","아시아드주경기장동문"]},{"id":5,"company":"강화교통","route":"800","licensed":12,"spare":1,"authorized":12,"distance_km":112.03,"duration_min":416,"daily_trips":29,"trips_per_bus":2.4,"daily_km_per_bus":336,"daily_hr_per_bus":16.8,"stops":101,"origin":"강화산성서문","dest":"인천터미널역3번출구","district":"강화군","min_interval":27,"max_interval":42,"origin_first":"05:00","origin_last":"22:00","dest_first":"05:10","dest_last":"23:00","busType":"좌석","source":"osrm","chains":[[[37.74856,126.47631],[37.74818,126.47665],[37.74799,126.4765],[37.74775,126.47695],[37.74805,126.4798],[37.74694,126.48515],[37.74389,126.48945],[37.74361,126.48935],[37.74262,126.48987],[37.74157,126.49126],[37.74276,126.49233],[37.74131,126.49586],[37.74061,126.50216],[37.73953,126.50736],[37.73802,126.51116],[37.73682,126.51708],[37.73602,126.51924],[37.72866,126.53228],[37.72559,126.5362],[37.72471,126.53686],[37.72358,126.53716],[37.71952,126.53656],[37.7187,126.53661],[37.71765,126.53716],[37.71699,126.5379],[37.71574,126.54209],[37.71252,126.54696],[37.71082,126.55245],[37.70773,126.55832],[37.70465,126.56528],[37.6983,126.57481],[37.69733,126.57657],[37.69682,126.57866],[37.69708,126.58395],[37.69655,126.58638],[37.69527,126.58829],[37.69309,126.59007],[37.69143,126.59207],[37.68974,126.59768],[37.68987,126.59775],[37.69007,126.597],[37.69039,126.59714],[37.69024,126.59767],[37.69039,126.59714],[37.69007,126.597],[37.69012,126.59625],[37.68902,126.59999],[37.68454,126.60742],[37.68364,126.60779],[37.67815,126.6116],[37.67171,126.61822],[37.67039,126.61905],[37.65869,126.62253],[37.65652,126.61941],[37.65563,126.61917],[37.65439,126.6196],[37.65208,126.62131],[37.65105,126.62272],[37.65055,126.62426],[37.65107,126.62699],[37.65092,126.62725],[37.64981,126.62732],[37.64596,126.62853],[37.64532,126.62854],[37.64437,126.62905],[37.63763,126.63119],[37.63687,126.6272],[37.63329,126.62865],[37.63225,126.62887],[37.63122,126.62879],[37.63003,126.62764],[37.6267,126.63036],[37.62383,126.63101],[37.62039,126.63262],[37.6188,126.63496],[37.61727,126.63793],[37.6186,126.63838],[37.61847,126.63941],[37.61913,126.64066],[37.61841,126.64212],[37.61854,126.64354],[37.61902,126.64437],[37.61912,126.64536],[37.61961,126.64649],[37.61936,126.64857],[37.61962,126.64897],[37.6201,126.64916],[37.62109,126.64883],[37.62266,126.64989],[37.62327,126.64929],[37.62373,126.64961],[37.62403,126.64927],[37.62373,126.64961],[37.62327,126.64929],[37.62266,126.64989],[37.62109,126.64883],[37.6201,126.64916],[37.61946,126.64879],[37.61958,126.6463],[37.6185,126.64327],[37.61841,126.64194],[37.61913,126.64066],[37.61847,126.63941],[37.61863,126.63849],[37.61727,126.63793],[37.61659,126.63801],[37.6156,126.63877],[37.61256,126.64242],[37.60982,126.64441],[37.60601,126.64613],[37.60527,126.64674],[37.6041,126.64874],[37.60284,126.65554],[37.60239,126.65539],[37.60207,126.65649],[37.60169,126.6555],[37.60135,126.6557],[37.60017,126.65275],[37.59909,126.65128],[37.59884,126.65061],[37.59662,126.65177],[37.5902,126.65651],[37.58949,126.65747],[37.58864,126.65985],[37.58812,126.66048],[37.58732,126.66098],[37.57673,126.6632],[37.56571,126.66382],[37.56347,126.6631],[37.56266,126.66342],[37.56247,126.66421],[37.56296,126.66494],[37.56351,126.66496],[37.56491,126.66447],[37.5659,126.66445],[37.56818,126.66458],[37.56867,126.66495],[37.56901,126.66571],[37.56921,126.66923],[37.56976,126.67246],[37.56964,126.681],[37.57221,126.73782],[37.57207,126.74126],[37.57144,126.74578],[37.57034,126.75108],[37.56966,126.75209],[37.5688,126.75239],[37.5663,126.75228],[37.56212,126.75257],[37.56002,126.7524],[37.55748,126.75151],[37.55316,126.74878],[37.55189,126.74821],[37.54968,126.74765],[37.54621,126.7476],[37.54473,126.74625],[37.54299,126.74008],[37.54281,126.73859],[37.54388,126.71554],[37.54421,126.7141],[37.5461,126.70923],[37.54991,126.70228],[37.55058,126.70053],[37.55183,126.6911],[37.55219,126.67713],[37.52967,126.67611],[37.52558,126.6774],[37.51329,126.67639],[37.48444,126.67484],[37.48356,126.67444],[37.48361,126.67381],[37.48396,126.67356],[37.48443,126.67389],[37.48452,126.6752],[37.48431,126.67599],[37.4838,126.67619],[37.48272,126.67499],[37.48214,126.6738],[37.47693,126.67056],[37.47832,126.66751],[37.47881,126.66794],[37.47837,126.66849],[37.47854,126.66863],[37.47881,126.66794],[37.47832,126.66751],[37.47676,126.67046],[37.4763,126.67019],[37.47492,126.65947],[37.47543,126.65638],[37.47756,126.65354],[37.478,126.65183],[37.47723,126.64929],[37.47594,126.64818],[37.47528,126.64807],[37.47275,126.64988],[37.47197,126.64989],[37.47075,126.64919],[37.46861,126.65101],[37.46778,126.65662],[37.46852,126.66502],[37.46386,126.66932],[37.45872,126.67619],[37.45788,126.69031],[37.45671,126.70347],[37.45697,126.70866],[37.45302,126.70809],[37.45291,126.70985],[37.45237,126.70981],[37.45243,126.70873],[37.45134,126.70863],[37.45137,126.70794],[37.45238,126.70808],[37.45239,126.70794],[37.44974,126.70754],[37.4501,126.70113],[37.44076,126.69986],[37.44098,126.70009],[37.44098,126.70057],[37.44189,126.70084]]],"startCoord":[37.74856,126.47631],"endCoord":[37.44189,126.70084],"waypoints":["강화산성서문","강화터미널","강화대교","통진마송","구래역","해병2사단","검단사거리역","검암역입구","서구청역","인천의료원","송림오거리","석바위","길병원","인천터미널"]},{"id":6,"company":"강화교통","route":"5311","licensed":4,"spare":0,"authorized":4,"distance_km":112.03,"duration_min":268,"daily_trips":14,"trips_per_bus":3.5,"daily_km_per_bus":448,"daily_hr_per_bus":15.6,"stops":59,"origin":"강화터미널","dest":"수산동","district":"강화군","min_interval":55,"max_interval":75,"origin_first":"04:30","origin_last":"21:00","dest_first":"06:00","dest_last":"22:40","busType":"좌석","source":"osrm","chains":[[[37.74249,126.48999],[37.74157,126.49126],[37.74276,126.49233],[37.74119,126.49635],[37.74061,126.50216],[37.73953,126.50736],[37.73813,126.51079],[37.73682,126.51708],[37.73583,126.51961],[37.72866,126.53228],[37.72559,126.5362],[37.72471,126.53686],[37.72358,126.53716],[37.71952,126.53656],[37.7187,126.53661],[37.71785,126.53701],[37.71714,126.53769],[37.7167,126.5385],[37.71574,126.54209],[37.71252,126.54696],[37.71082,126.55245],[37.70741,126.55899],[37.70473,126.55992],[37.70355,126.55994],[37.70213,126.55924],[37.70119,126.55823],[37.69973,126.55753],[37.6993,126.55705],[37.69871,126.55714],[37.69844,126.55755],[37.69783,126.55914],[37.69799,126.55994],[37.6978,126.56109],[37.69674,126.56227],[37.6957,126.56415],[37.69448,126.56578],[37.6946,126.56645],[37.69528,126.56736],[37.69659,126.56754],[37.69728,126.57136],[37.6996,126.57286],[37.69767,126.57585],[37.697,126.57763],[37.6968,126.57941],[37.69708,126.58395],[37.69655,126.58638],[37.69527,126.58829],[37.69309,126.59007],[37.69143,126.59207],[37.68974,126.59768],[37.68987,126.59775],[37.69007,126.597],[37.69039,126.59714],[37.69024,126.59767],[37.69039,126.59714],[37.69007,126.597],[37.69012,126.59625],[37.68902,126.59999],[37.68454,126.60742],[37.68364,126.60779],[37.67868,126.61119],[37.67541,126.61437],[37.67429,126.61259],[37.674,126.61169],[37.6712,126.60945],[37.67039,126.6084],[37.66933,126.60923],[37.6688,126.60918],[37.66738,126.61037],[37.66714,126.61035],[37.66639,126.60868],[37.66513,126.60852],[37.6646,126.61017],[37.66377,126.61137],[37.66304,126.61392],[37.65914,126.61836],[37.65844,126.61738],[37.65752,126.61663],[37.65685,126.61641],[37.65534,126.61646],[37.65497,126.61111],[37.65579,126.60532],[37.65444,126.59978],[37.64924,126.60121],[37.64736,126.60241],[37.64659,126.6026],[37.63595,126.60158],[37.63436,126.60171],[37.62135,126.6072],[37.61956,126.6075],[37.61485,126.60762],[37.6125,126.60819],[37.61097,126.60897],[37.60955,126.61002],[37.59899,126.61963],[37.59609,126.6214],[37.59301,126.62252],[37.58989,126.62291],[37.58344,126.62288],[37.58105,126.62254],[37.57815,126.62168],[37.5759,126.62129],[37.56905,126.62128],[37.56666,126.62156],[37.56117,126.62289],[37.56032,126.6227],[37.55929,126.62183],[37.55869,126.62173],[37.55818,126.62231],[37.558,126.62303],[37.55806,126.62495],[37.55845,126.62628],[37.55923,126.62745],[37.56189,126.63011],[37.56277,126.6313],[37.56408,126.63547],[37.55875,126.63761],[37.55818,126.63752],[37.55854,126.63616],[37.55848,126.63441],[37.55399,126.61807],[37.55676,126.62815],[37.55814,126.63412],[37.55832,126.63544],[37.55797,126.63742],[37.55862,126.63761],[37.55917,126.63751],[37.56408,126.63547],[37.56306,126.6313],[37.56082,126.62866],[37.55904,126.62706],[37.5583,126.62572],[37.55807,126.62449],[37.55809,126.62276],[37.55866,126.62185],[37.55923,126.6219],[37.55939,126.62259],[37.55887,126.62307],[37.55489,126.62273],[37.54475,126.62089],[37.53941,126.61906],[37.536,126.61827],[37.53188,126.61825],[37.52817,126.61904],[37.52084,126.62216],[37.51479,126.6255],[37.51069,126.62715],[37.50924,126.6274],[37.49996,126.62776],[37.49738,126.62815],[37.49224,126.62948],[37.47242,126.63554],[37.47009,126.63569],[37.46817,126.63528],[37.46337,126.63297],[37.45838,126.63012],[37.45829,126.6305],[37.45861,126.6307],[37.4648,126.63404],[37.46441,126.63601],[37.46139,126.63799],[37.46046,126.63814],[37.46084,126.63843],[37.45992,126.64141],[37.4618,126.64259],[37.46246,126.6435],[37.46606,126.65249],[37.46628,126.65345],[37.4663,126.66117],[37.46386,126.66932],[37.45872,126.67619],[37.45788,126.69031],[37.45673,126.70411],[37.45651,126.70593],[37.45631,126.70597],[37.45651,126.70593],[37.45673,126.70411],[37.45697,126.70866],[37.45302,126.70809],[37.45291,126.70985],[37.45237,126.70981],[37.45243,126.70873],[37.45134,126.70863],[37.45137,126.70794],[37.45238,126.70808],[37.45239,126.70794],[37.44974,126.70754],[37.4501,126.70113],[37.44076,126.69986],[37.44098,126.70009],[37.44098,126.70057],[37.44181,126.70084],[37.44195,126.7004],[37.44154,126.70032],[37.44155,126.69998],[37.43895,126.69961],[37.43882,126.71081],[37.4393,126.71728],[37.43936,126.72172],[37.43915,126.72474],[37.43958,126.73217],[37.43959,126.73944],[37.43958,126.73217],[37.43608,126.73223],[37.43598,126.74333],[37.43579,126.74443],[37.43659,126.74485],[37.43744,126.74476],[37.4375,126.74347]]],"startCoord":[37.74249,126.48999],"endCoord":[37.4375,126.74347],"waypoints":["강화터미널","강화대교","김포외고","통진마송","서김포통진IC","청라국제도시역","인하대병원","숭의역","석바위","인천시청","길병원","인천터미널","남동체육관","수산동"]},{"id":7,"company":"송도버스","route":"16-1","licensed":20,"spare":1,"authorized":20,"distance_km":83.15,"duration_min":309,"daily_trips":69,"trips_per_bus":3.5,"daily_km_per_bus":333,"daily_hr_per_bus":17.8,"stops":166,"origin":"항동7가버스차고지","dest":"송내역남부","district":"제물포구","min_interval":14,"max_interval":19,"origin_first":"05:05","origin_last":"23:00","dest_first":"05:15","dest_last":"23:20","busType":"간선","source":"osrm","chains":[[[37.4505,126.605],[37.45239,126.60027],[37.454,126.60029],[37.45724,126.60528],[37.44954,126.62439],[37.43356,126.61456],[37.43238,126.61423],[37.4229,126.61424],[37.42292,126.60932],[37.42362,126.60859],[37.42441,126.6069],[37.42421,126.60641],[37.42302,126.60555],[37.42271,126.60472],[37.42239,126.60462],[37.42228,126.60525],[37.424,126.60643],[37.42426,126.60696],[37.42417,126.60737],[37.42396,126.60744],[37.42332,126.60661],[37.42264,126.60645],[37.42209,126.60682],[37.42184,126.60734],[37.42198,126.60847],[37.42273,126.60923],[37.42278,126.61424],[37.41408,126.61432],[37.4124,126.61473],[37.41327,126.61619],[37.41399,126.61799],[37.41216,126.6193],[37.41132,126.61903],[37.40967,126.61913],[37.40911,126.61861],[37.40872,126.61737],[37.40732,126.61788],[37.40525,126.61796],[37.40211,126.6196],[37.40232,126.6208],[37.40209,126.62098],[37.40208,126.62139],[37.40232,126.62161],[37.40302,126.62128],[37.40348,126.62149],[37.40376,126.62351],[37.40452,126.62473],[37.40463,126.62556],[37.40527,126.62685],[37.3935,126.63409],[37.38588,126.63925],[37.38594,126.63966],[37.38628,126.63968],[37.38588,126.63925],[37.38594,126.63966],[37.39107,126.64521],[37.38882,126.64894],[37.3842,126.65868],[37.38031,126.65487],[37.38016,126.65507],[37.38859,126.66313],[37.38871,126.66295],[37.38563,126.66006],[37.38604,126.6594],[37.38909,126.66232],[37.38859,126.66313],[37.39218,126.66681],[37.38952,126.67201],[37.38881,126.67444],[37.3851,126.697],[37.38652,126.69824],[37.39895,126.70736],[37.39894,126.71295],[37.40091,126.72444],[37.40287,126.7239],[37.40435,126.72395],[37.40779,126.72293],[37.4089,126.72314],[37.41303,126.72583],[37.41687,126.7276],[37.41745,126.72659],[37.41922,126.72796],[37.41947,126.72764],[37.42018,126.72851],[37.42016,126.72902],[37.42131,126.72911],[37.42127,126.73189],[37.4267,126.73471],[37.42928,126.73408],[37.43152,126.73262],[37.4325,126.7323],[37.43958,126.73217],[37.4396,126.73881],[37.44593,126.73878],[37.44662,126.73901],[37.45069,126.74282],[37.45016,126.74635],[37.45291,126.7478],[37.45614,126.74817],[37.45862,126.74886],[37.45869,126.74843],[37.45706,126.74798],[37.45341,126.74769],[37.45025,126.74598],[37.45006,126.74608],[37.45016,126.74635],[37.45291,126.7478],[37.45614,126.74817],[37.45895,126.749],[37.45918,126.74942],[37.4592,126.7509],[37.45739,126.75117],[37.45935,126.75113],[37.45938,126.74965],[37.45953,126.74939],[37.45983,126.7494],[37.46198,126.75089],[37.46378,126.7533],[37.46519,126.75427],[37.46883,126.75474],[37.4734,126.75491],[37.47452,126.75442],[37.4772,126.75182],[37.47874,126.7513],[37.48022,126.75146],[37.48313,126.75306],[37.48779,126.75353],[37.4915,126.7546],[37.49152,126.75436],[37.48748,126.75337]]],"startCoord":[37.4505,126.605],"endCoord":[37.48748,126.75337],"waypoints":["항동7가버스차고지","연안부두","인천항신국제여객터미널","힐스테이트레이크송도","인천대입구역","테크노파크역","캠퍼스타운역","인천논현역","도림동","남동체육관","만수고","인천대공원","송내역남부"]},{"id":8,"company":"송도버스","route":"8","licensed":38,"spare":2,"authorized":38,"distance_km":64.09,"duration_min":284,"daily_trips":143,"trips_per_bus":3.8,"daily_km_per_bus":256,"daily_hr_per_bus":17.8,"stops":159,"origin":"인천대학교공과대학","dest":"송내역남부","district":"연수구","min_interval":6,"max_interval":9,"origin_first":"05:05","origin_last":"23:06","dest_first":"05:15","dest_last":"00:20","busType":"간선","source":"osrm","chains":[[[37.37494,126.63326],[37.37452,126.63286],[37.37383,126.63397],[37.37262,126.63288],[37.37543,126.62824],[37.38608,126.6398],[37.38628,126.63968],[37.38605,126.63943],[37.38588,126.63925],[37.38594,126.63966],[37.39118,126.64532],[37.39303,126.6422],[37.39291,126.64206],[37.38882,126.64894],[37.38411,126.65889],[37.39212,126.66644],[37.3972,126.67211],[37.40085,126.66577],[37.4048,126.65817],[37.40588,126.65736],[37.41189,126.65432],[37.41422,126.65291],[37.4153,126.65153],[37.41678,126.6504],[37.41768,126.65049],[37.41795,126.65071],[37.41947,126.65346],[37.42072,126.65251],[37.42133,126.65245],[37.42272,126.65331],[37.42463,126.65577],[37.42782,126.65745],[37.4273,126.66011],[37.42757,126.6602],[37.42931,126.65658],[37.42771,126.66006],[37.4273,126.66011],[37.42855,126.65386],[37.43107,126.6463],[37.43299,126.64601],[37.43458,126.64637],[37.43646,126.64734],[37.43729,126.64862],[37.43919,126.64956],[37.43995,126.64966],[37.44098,126.6493],[37.4454,126.65048],[37.44922,126.64971],[37.44854,126.64947],[37.44857,126.65013],[37.44296,126.66419],[37.44591,126.66648],[37.44629,126.66601],[37.44704,126.66659],[37.44669,126.66709],[37.44778,126.66785],[37.45029,126.66718],[37.45229,126.66754],[37.45446,126.66928],[37.45897,126.6723],[37.45788,126.69031],[37.45673,126.70411],[37.45651,126.70593],[37.45631,126.70597],[37.45651,126.70593],[37.45673,126.70411],[37.45697,126.70866],[37.45583,126.72012],[37.4555,126.72009],[37.45542,126.7212],[37.45575,126.72129],[37.45489,126.73333],[37.45255,126.73674],[37.45167,126.73846],[37.45107,126.74058],[37.45006,126.74608],[37.45016,126.74635],[37.45291,126.7478],[37.45614,126.74817],[37.45895,126.749],[37.45918,126.74942],[37.4592,126.7509],[37.45739,126.75117],[37.45935,126.75113],[37.45938,126.74965],[37.45953,126.74939],[37.45983,126.7494],[37.46198,126.75089],[37.46422,126.75373],[37.46562,126.7544],[37.4734,126.75491],[37.47452,126.75442],[37.4772,126.75182],[37.47874,126.7513],[37.48022,126.75146],[37.48313,126.75306],[37.48779,126.75353],[37.4915,126.7546],[37.49152,126.75436],[37.48748,126.75337]]],"startCoord":[37.37494,126.63326],"endCoord":[37.48748,126.75337],"waypoints":["인천대공과대학","인천대입구역","해양경찰청","동막역","송도역","인하대역","학익시장","석바위","인천시청","모래내시장","인천대공원","송내역남부"]},{"id":9,"company":"송도버스","route":"8A","licensed":4,"spare":0,"authorized":4,"distance_km":40,"duration_min":136,"daily_trips":4,"trips_per_bus":1,"daily_km_per_bus":40,"daily_hr_per_bus":2.3,"stops":95,"origin":"인천대학교공과대학","dest":"송내역남부","district":"연수구","min_interval":20,"max_interval":20,"origin_first":"21:24","origin_last":"22:26","dest_first":"23:20","dest_last":"00:20","busType":"간선","source":"osrm","chains":[[[37.37494,126.63326],[37.37452,126.63286],[37.37383,126.63397],[37.37262,126.63288],[37.37543,126.62824],[37.38594,126.63966],[37.38628,126.63968],[37.38588,126.63925],[37.38594,126.63966],[37.39182,126.64607],[37.40043,126.6551],[37.4048,126.65817],[37.40085,126.66577],[37.3972,126.67211],[37.40346,126.67915],[37.40547,126.67617],[37.40654,126.67701],[37.40801,126.67739],[37.40906,126.67846],[37.40971,126.67745],[37.41003,126.67772],[37.41091,126.6787],[37.41024,126.6797],[37.4121,126.68178],[37.41293,126.68378],[37.41623,126.68741],[37.41786,126.69108],[37.41894,126.6922],[37.41797,126.69394],[37.42037,126.69644],[37.42222,126.69778],[37.42598,126.69886],[37.42977,126.69908],[37.43116,126.69885],[37.43417,126.69787],[37.43518,126.69836],[37.43718,126.69888],[37.4382,126.69946],[37.44076,126.69986],[37.44098,126.70009],[37.44098,126.70057],[37.44181,126.70084],[37.44195,126.7004],[37.44154,126.70032],[37.44155,126.69998],[37.45683,126.70211],[37.45651,126.70593],[37.45631,126.70597],[37.45651,126.70593],[37.45673,126.70411],[37.45697,126.70866],[37.45583,126.72012],[37.45463,126.72001],[37.45467,126.71925],[37.45522,126.71926],[37.46505,126.72088],[37.46693,126.72246],[37.46758,126.72373],[37.46925,126.72584],[37.47497,126.72806],[37.48276,126.72899],[37.48725,126.7293],[37.48675,126.73817],[37.48338,126.75327],[37.48779,126.75353],[37.4915,126.7546],[37.49152,126.75436],[37.48748,126.75337]]],"startCoord":[37.37494,126.63326],"endCoord":[37.48748,126.75337],"waypoints":["인천대공과대학","인천대입구역","동막역","연수구청","인천터미널","인천시청","모래내시장","송내역남부"]},{"id":10,"company":"세운교통","route":"11","licensed":22,"spare":0,"authorized":22,"distance_km":53.83,"duration_min":244,"daily_trips":97,"trips_per_bus":4.4,"daily_km_per_bus":269,"daily_hr_per_bus":17.9,"stops":131,"origin":"가좌동차고","dest":"문학경기장(월드컵경기장)","district":"서해구","min_interval":14,"max_interval":19,"origin_first":"05:00","origin_last":"23:00","dest_first":"05:00","dest_last":"23:00","busType":"간선","source":"osrm","chains":[[[37.4932,126.66147],[37.49302,126.6611],[37.48548,126.66076],[37.48268,126.65889],[37.47832,126.66751],[37.47881,126.66794],[37.47837,126.66849],[37.47854,126.66863],[37.47881,126.66794],[37.47832,126.66751],[37.47676,126.67046],[37.48214,126.6738],[37.48332,126.67609],[37.48428,126.67683],[37.48709,126.68005],[37.49317,126.68044],[37.49661,126.68413],[37.49766,126.6857],[37.50106,126.68846],[37.50375,126.69103],[37.50457,126.6924],[37.50486,126.69346],[37.50434,126.70322],[37.49779,126.70245],[37.49621,126.70259],[37.4866,126.7077],[37.48976,126.71018],[37.49084,126.71195],[37.49094,126.71259],[37.49108,126.71639],[37.49043,126.71646],[37.48923,126.71731],[37.48956,126.71984],[37.48901,126.7232],[37.48888,126.72546],[37.48757,126.7251],[37.48682,126.73759],[37.48589,126.74208],[37.48695,126.74244],[37.48814,126.74248],[37.48817,126.74102],[37.48627,126.74036],[37.48682,126.73759],[37.48725,126.7293],[37.48327,126.72858],[37.47507,126.72761],[37.4714,126.72629],[37.46942,126.72542],[37.46715,126.72261],[37.46505,126.72088],[37.46107,126.72016],[37.45992,126.72592],[37.45489,126.73333],[37.45554,126.73403],[37.45447,126.73566],[37.45546,126.73675],[37.4547,126.73786],[37.45308,126.73623],[37.4484,126.73383],[37.4501,126.70113],[37.44076,126.69986],[37.44098,126.70009],[37.44098,126.70057],[37.44181,126.70084],[37.44195,126.7004],[37.44154,126.70032],[37.44155,126.69998],[37.43895,126.69961],[37.43849,126.69016],[37.4365,126.69044],[37.43598,126.68941],[37.43534,126.68906],[37.43495,126.68909]]],"startCoord":[37.4932,126.66147],"endCoord":[37.43495,126.68909],"waypoints":["가좌동차고","인천의료원","명신여고","부평역","부개역","만수동","인천터미널","문학경기장"]},{"id":11,"company":"세운교통","route":"24-1","licensed":14,"spare":0,"authorized":14,"distance_km":62.5,"duration_min":280,"daily_trips":54,"trips_per_bus":3.9,"daily_km_per_bus":250,"daily_hr_per_bus":18,"stops":146,"origin":"가좌동차고","dest":"청라국제도시역(서부산단방향)","district":"서해구","min_interval":18,"max_interval":22,"origin_first":"05:00","origin_last":"23:00","dest_first":"05:00","dest_last":"23:00","busType":"간선","source":"osrm","chains":[[[37.4932,126.66147],[37.49302,126.6611],[37.48548,126.66076],[37.48268,126.65889],[37.47832,126.66751],[37.47881,126.66794],[37.47837,126.66849],[37.47854,126.66863],[37.47881,126.66794],[37.47832,126.66751],[37.47676,126.67046],[37.48214,126.6738],[37.48332,126.67609],[37.48428,126.67683],[37.48709,126.68005],[37.49317,126.68044],[37.49661,126.68413],[37.49766,126.6857],[37.50106,126.68846],[37.50375,126.69103],[37.50457,126.6924],[37.50486,126.69346],[37.50434,126.70322],[37.49779,126.70245],[37.49621,126.70259],[37.4866,126.7077],[37.48976,126.71018],[37.49092,126.71227],[37.49108,126.71639],[37.49043,126.71646],[37.48923,126.71731],[37.48956,126.71984],[37.48901,126.7232],[37.48877,126.72947],[37.49098,126.7297],[37.49136,126.72323],[37.49861,126.72226],[37.49843,126.72509],[37.50727,126.72578],[37.50677,126.73554],[37.50712,126.7313],[37.51156,126.73171],[37.51149,126.73293],[37.51195,126.73301],[37.5119,126.73403],[37.51211,126.73451],[37.51245,126.73468],[37.51317,126.73437],[37.51331,126.73522],[37.51741,126.73542],[37.51764,126.7323],[37.52966,126.73347],[37.53028,126.7336],[37.53038,126.73813],[37.5369,126.7388],[37.53695,126.73797],[37.5369,126.7388],[37.54288,126.73933],[37.54398,126.71495],[37.5461,126.70923],[37.54991,126.70228],[37.55058,126.70053],[37.55183,126.6911],[37.5521,126.68216],[37.54761,126.68201],[37.54761,126.68138],[37.54907,126.68141],[37.54906,126.68203],[37.5521,126.68216],[37.55276,126.65023],[37.55294,126.64931],[37.55786,126.63815],[37.55848,126.63616],[37.55846,126.63474],[37.55707,126.62889],[37.55399,126.61807],[37.55649,126.62722]]],"startCoord":[37.4932,126.66147],"endCoord":[37.55649,126.62722],"waypoints":["가좌동차고","인천의료원","가좌초","명신여고","부평역","부평시장역","굴포천역","삼산사거리","계양구청","계산역","공촌사거리","청라국제도시역"]},{"id":12,"company":"세운교통","route":"26","licensed":8,"spare":0,"authorized":8,"distance_km":30.7,"duration_min":150,"daily_trips":57,"trips_per_bus":7.1,"daily_km_per_bus":246,"daily_hr_per_bus":17.8,"stops":85,"origin":"가좌동차고","dest":"염전공원","district":"서해구","min_interval":16,"max_interval":22,"origin_first":"05:00","origin_last":"23:00","dest_first":"05:00","dest_last":"23:00","busType":"간선","source":"osm","chains":[[[37.46866,126.64786],[37.46861,126.65101],[37.46778,126.65662],[37.46852,126.66502],[37.47006,126.66651],[37.4763,126.67019]],[[37.47018,126.639],[37.46856,126.64201],[37.46624,126.64748],[37.46623,126.65303]],[[37.48696,126.62174],[37.48528,126.62314],[37.48483,126.6249],[37.48413,126.62598],[37.48048,126.62885],[37.47679,126.63323],[37.47996,126.63667],[37.48128,126.63968]],[[37.48528,126.62314],[37.48313,126.62471],[37.4811,126.62048],[37.47942,126.6199],[37.47788,126.61759],[37.47732,126.61738],[37.47586,126.61738],[37.47354,126.61816],[37.47336,126.61799],[37.47018,126.62388],[37.47015,126.62752]],[[37.47276,126.63526],[37.47144,126.63674],[37.47018,126.639]],[[37.46898,126.63033],[37.47015,126.62752],[37.47305,126.62947],[37.47523,126.63123],[37.47375,126.63311],[37.47276,126.63526]]],"startCoord":[37.46866,126.64786],"endCoord":[37.47276,126.63526],"waypoints":["가좌동차고","염전공원"]},{"id":13,"company":"세운교통","route":"28","licensed":14,"spare":0,"authorized":14,"distance_km":47.05,"duration_min":229,"daily_trips":66,"trips_per_bus":4.7,"daily_km_per_bus":235,"daily_hr_per_bus":18,"stops":131,"origin":"가좌동차고","dest":"계양체육관.대동아파트","district":"서해구","min_interval":16,"max_interval":22,"origin_first":"05:00","origin_last":"23:00","dest_first":"05:00","dest_last":"23:00","busType":"간선","source":"osrm","chains":[[[37.4932,126.66147],[37.49302,126.6611],[37.48548,126.66076],[37.48268,126.65889],[37.47676,126.67046],[37.47006,126.66651],[37.46852,126.66502],[37.46829,126.66518],[37.46794,126.66458],[37.46784,126.66355],[37.46843,126.66348],[37.46852,126.66502],[37.46699,126.67945],[37.4658,126.67925],[37.46592,126.6771],[37.46721,126.67728],[37.46852,126.66502],[37.47006,126.66651],[37.48214,126.6738],[37.48332,126.67609],[37.48428,126.67683],[37.48709,126.68005],[37.48128,126.68776],[37.47996,126.68915],[37.47747,126.6933],[37.48256,126.70133],[37.48594,126.70714],[37.4866,126.7077],[37.49316,126.7041],[37.49621,126.70259],[37.49695,126.70246],[37.50865,126.70354],[37.5075,126.72055],[37.51208,126.72089],[37.51181,126.72593],[37.5118,126.72609],[37.50727,126.72578],[37.50677,126.73554],[37.50712,126.7313],[37.51156,126.73171],[37.51149,126.73293],[37.51195,126.73301],[37.5119,126.73403],[37.51211,126.73451],[37.51245,126.73468],[37.51317,126.73437],[37.51331,126.73522],[37.51741,126.73542],[37.51764,126.7323],[37.53028,126.7336],[37.53038,126.73813],[37.5369,126.7388],[37.53695,126.73797],[37.5369,126.7388],[37.54261,126.73938],[37.54288,126.73933],[37.54322,126.73823],[37.54384,126.73792],[37.54424,126.73799],[37.5475,126.74067],[37.54642,126.74255],[37.54357,126.7422],[37.5444,126.74512],[37.54453,126.74659],[37.54258,126.75376],[37.5432,126.75224],[37.54378,126.75142]]],"startCoord":[37.4932,126.66147],"endCoord":[37.54378,126.75142],"waypoints":["가좌동차고","도화오거리","주안역북부","가재울사거리","명신여고","부평구청역","굴포천역","삼산사거리","계양구청","임학역","계양체육관"]},{"id":14,"company":"세운교통","route":"67-1","licensed":10,"spare":0,"authorized":10,"distance_km":36.15,"duration_min":168,"daily_trips":64,"trips_per_bus":6.4,"daily_km_per_bus":253,"daily_hr_per_bus":17.9,"stops":96,"origin":"가좌동차고","dest":"부개역","district":"서해구","min_interval":16,"max_interval":21,"origin_first":"05:00","origin_last":"23:00","dest_first":"05:00","dest_last":"23:00","busType":"간선","source":"osrm","chains":[[[37.4932,126.66147],[37.49302,126.6611],[37.48548,126.66076],[37.48268,126.65889],[37.47832,126.66751],[37.47881,126.66794],[37.47837,126.66849],[37.47854,126.66863],[37.47881,126.66794],[37.47832,126.66751],[37.47676,126.67046],[37.48214,126.6738],[37.48332,126.67609],[37.48428,126.67683],[37.48709,126.68005],[37.49317,126.68044],[37.49661,126.68413],[37.49766,126.6857],[37.50106,126.68846],[37.50375,126.69103],[37.50457,126.6924],[37.50492,126.69405],[37.50457,126.69949],[37.50894,126.69991],[37.50824,126.70911],[37.52022,126.71033],[37.51945,126.72176],[37.51064,126.7207],[37.5075,126.72055],[37.50649,126.74228],[37.50361,126.743],[37.50165,126.74377],[37.49938,126.74323],[37.49542,126.74177],[37.4941,126.74178],[37.4934,126.74091],[37.48908,126.74008],[37.48653,126.73922],[37.48627,126.74036],[37.48819,126.74106]]],"startCoord":[37.4932,126.66147],"endCoord":[37.48819,126.74106],"waypoints":["가좌동차고","인천의료원","산곡역","청천동","갈산역","굴포천역","부개역"]},{"id":15,"company":"세운교통","route":"인천e음45","licensed":3,"spare":0,"authorized":3,"distance_km":22.31,"duration_min":105,"daily_trips":30,"trips_per_bus":10,"daily_km_per_bus":223,"daily_hr_per_bus":17.5,"stops":57,"origin":"남촌농산물도매시장","dest":"송도파크자이아파트","district":"남동구","min_interval":27,"max_interval":43,"origin_first":"05:30","origin_last":"23:00","dest_first":"05:30","dest_last":"23:00","busType":"인천e음","source":"osrm","chains":[[[37.43299,126.71664],[37.43309,126.71591],[37.43205,126.71585],[37.43203,126.71438],[37.43099,126.71274],[37.4315,126.71203],[37.43166,126.71003],[37.43123,126.70696],[37.4318,126.70364],[37.4316,126.70036],[37.4311,126.69886],[37.42856,126.69912],[37.42498,126.69867],[37.42222,126.69778],[37.42074,126.69675],[37.41797,126.69394],[37.42057,126.6894],[37.41979,126.68874],[37.41918,126.68884],[37.4186,126.68846],[37.41878,126.69027],[37.41842,126.69075],[37.4178,126.69096],[37.41623,126.68741],[37.41293,126.68378],[37.4121,126.68178],[37.41024,126.6797],[37.41091,126.6787],[37.40971,126.67745],[37.40906,126.67846],[37.40801,126.67739],[37.40654,126.67701],[37.40547,126.67617],[37.4045,126.67761],[37.40493,126.67809],[37.40449,126.67871],[37.40464,126.67883],[37.40493,126.67837],[37.4045,126.67761],[37.40547,126.67617],[37.40286,126.67334],[37.40304,126.66974],[37.40004,126.66951],[37.3991,126.66876],[37.3973,126.67193],[37.39326,126.66735],[37.39309,126.66665],[37.39516,126.66309],[37.39856,126.65866],[37.39945,126.65986],[37.40008,126.6599],[37.40097,126.6595]]],"startCoord":[37.43299,126.71664],"endCoord":[37.40097,126.6595],"waypoints":["남촌농산물도매시장","선학역","인천적십자병원","연수구청","동춘역","동막역","송도파크자이"]},{"id":16,"company":"세운교통","route":"인천e음85","licensed":2,"spare":0,"authorized":2,"distance_km":23.04,"duration_min":95,"daily_trips":22,"trips_per_bus":11,"daily_km_per_bus":253,"daily_hr_per_bus":17.4,"stops":44,"origin":"청라BRT통합차고지","dest":"청라국제도시역(청라국제교방향)","district":"서해구","min_interval":38,"max_interval":57,"origin_first":"05:30","origin_last":"23:00","dest_first":"05:30","dest_last":"23:00","busType":"인천e음","source":"osrm","chains":[[[37.52905,126.6188],[37.52304,126.62118],[37.51696,126.62416],[37.51557,126.62405],[37.51509,126.62378],[37.51469,126.62311],[37.51421,126.61808],[37.51463,126.61673],[37.51539,126.61621],[37.51599,126.61648],[37.51624,126.61697],[37.51646,126.62061],[37.51715,126.62382],[37.51888,126.6284],[37.52174,126.63486],[37.52346,126.63384],[37.52524,126.6378],[37.52855,126.63667],[37.53418,126.63657],[37.53418,126.63716],[37.53357,126.63741],[37.53359,126.63972],[37.53419,126.63995],[37.53419,126.6406],[37.53616,126.6406],[37.53603,126.6296],[37.53667,126.62434],[37.53823,126.62493],[37.54187,126.62481],[37.54201,126.62042],[37.54504,126.62127],[37.55316,126.62273],[37.55214,126.61876],[37.55399,126.61807],[37.55649,126.62722]]],"startCoord":[37.52905,126.6188],"endCoord":[37.55649,126.62722],"waypoints":["청라BRT통합차고지","청라호수공원","청라국제도시역"]},{"id":17,"company":"삼환교통","route":"14","licensed":19,"spare":1,"authorized":19,"distance_km":51.05,"duration_min":267,"daily_trips":67,"trips_per_bus":3.5,"daily_km_per_bus":204,"daily_hr_per_bus":15.7,"stops":142,"origin":"항동7가버스차고지","dest":"오조산공원","district":"제물포구","min_interval":12,"max_interval":16,"origin_first":"05:00","origin_last":"22:40","dest_first":"05:00","dest_last":"23:10","busType":"간선","source":"osrm","chains":[[[37.4505,126.605],[37.45239,126.60027],[37.454,126.60029],[37.45724,126.60528],[37.45647,126.60698],[37.45925,126.6108],[37.45939,126.61142],[37.45537,126.62183],[37.45489,126.62264],[37.45486,126.62349],[37.45356,126.62733],[37.45126,126.63127],[37.44874,126.63489],[37.45048,126.63669],[37.45498,126.64006],[37.45379,126.64262],[37.45562,126.64405],[37.45774,126.64225],[37.45987,126.63772],[37.46084,126.63843],[37.46139,126.63799],[37.46046,126.63814],[37.46084,126.63843],[37.45992,126.64141],[37.4618,126.64259],[37.4628,126.64426],[37.46302,126.64414],[37.46381,126.64464],[37.46331,126.64557],[37.46628,126.65345],[37.4663,126.66117],[37.46386,126.66932],[37.46829,126.66518],[37.46794,126.66458],[37.46784,126.66355],[37.46843,126.66348],[37.46852,126.66502],[37.46959,126.66617],[37.47693,126.67056],[37.47832,126.66751],[37.47881,126.66794],[37.47837,126.66849],[37.47854,126.66863],[37.47881,126.66794],[37.47832,126.66751],[37.47679,126.67072],[37.47473,126.6784],[37.47574,126.67894],[37.4822,126.68648],[37.48709,126.68005],[37.49309,126.68041],[37.49449,126.6808],[37.49561,126.68044],[37.4977,126.68064],[37.49925,126.67579],[37.49924,126.67184],[37.50088,126.67195],[37.50076,126.67455],[37.50153,126.67459],[37.50152,126.67483],[37.50186,126.67485],[37.50185,126.67507],[37.50224,126.67508],[37.50225,126.67487],[37.5031,126.67492],[37.50318,126.67513],[37.50979,126.67553],[37.50975,126.67619],[37.51637,126.67663],[37.51697,126.6769],[37.51908,126.67715],[37.52446,126.67729],[37.52424,126.68283],[37.52363,126.68659],[37.52388,126.68891],[37.52381,126.69189],[37.52522,126.69568],[37.52532,126.70795],[37.52458,126.70788],[37.52461,126.71071],[37.52534,126.71076],[37.52546,126.72228],[37.52748,126.72252],[37.53758,126.72259],[37.5372,126.72781],[37.53827,126.73265],[37.53784,126.7389],[37.5369,126.7388],[37.53695,126.73797],[37.5369,126.7388],[37.53599,126.7387],[37.53618,126.73598]]],"startCoord":[37.4505,126.605],"endCoord":[37.53618,126.73598],"waypoints":["항동7가버스차고지","연안부두","옹진군청","토지금고시장","숭의역","숭의로터리","제물포역","도화오거리","인천의료원","가재울사거리","석남중","효성사거리","작전역","계양구청","오조산공원"]},{"id":18,"company":"삼환교통","route":"23","licensed":22,"spare":2,"authorized":22,"distance_km":45.9,"duration_min":223,"daily_trips":95,"trips_per_bus":4.3,"daily_km_per_bus":230,"daily_hr_per_bus":16,"stops":115,"origin":"항동7가버스차고지","dest":"부개역","district":"제물포구","min_interval":8,"max_interval":12,"origin_first":"05:00","origin_last":"22:40","dest_first":"05:00","dest_last":"23:10","busType":"간선","source":"osrm","chains":[[[37.4505,126.605],[37.45239,126.60027],[37.454,126.60029],[37.45724,126.60528],[37.45647,126.60698],[37.45939,126.6111],[37.45537,126.62183],[37.45489,126.62264],[37.45486,126.62349],[37.45356,126.62733],[37.45126,126.63127],[37.46084,126.63843],[37.45992,126.64141],[37.4618,126.64259],[37.4628,126.64426],[37.46302,126.64414],[37.46381,126.64464],[37.46331,126.64557],[37.46628,126.65345],[37.4663,126.66117],[37.46386,126.66932],[37.45872,126.67619],[37.45848,126.6801],[37.45976,126.68014],[37.45977,126.68085],[37.45844,126.6808],[37.45788,126.69031],[37.46287,126.70045],[37.46422,126.70223],[37.46533,126.70623],[37.46667,126.70769],[37.46732,126.70792],[37.47091,126.70806],[37.47308,126.7091],[37.47501,126.7093],[37.47927,126.71079],[37.47959,126.71033],[37.48117,126.70955],[37.48426,126.70903],[37.4837,126.70818],[37.48176,126.70611],[37.48247,126.70668],[37.48412,126.70874],[37.48853,126.71558],[37.48899,126.71635],[37.48945,126.7182],[37.48956,126.71984],[37.48901,126.7232],[37.48877,126.72947],[37.49098,126.7297],[37.49136,126.72323],[37.49861,126.72226],[37.4973,126.74236],[37.4952,126.74172],[37.4941,126.74178],[37.4934,126.74091],[37.48908,126.74008],[37.48653,126.73922],[37.48627,126.74036],[37.48819,126.74106]]],"startCoord":[37.4505,126.605],"endCoord":[37.48819,126.74106],"waypoints":["항동7가버스차고지","연안부두","숭의로터리","제물포역","시민공원역","석바위","백운역","부평역","부평시장역","부개역"]},{"id":19,"company":"삼환교통","route":"4","licensed":23,"spare":2,"authorized":23,"distance_km":72.4,"duration_min":312,"daily_trips":71,"trips_per_bus":3.1,"daily_km_per_bus":290,"daily_hr_per_bus":16.1,"stops":173,"origin":"송도제2차고지","dest":"가좌동차고","district":"연수구","min_interval":12,"max_interval":15,"origin_first":"04:40","origin_last":"22:20","dest_first":"04:40","dest_last":"22:20","busType":"간선","source":"osrm","chains":[[[37.37334,126.67149],[37.37622,126.67426],[37.38026,126.66745],[37.38417,126.65913],[37.38431,126.65877],[37.38031,126.65487],[37.38016,126.65507],[37.38859,126.66313],[37.38871,126.66295],[37.38563,126.66006],[37.38604,126.6594],[37.38909,126.66232],[37.38859,126.66313],[37.3933,126.66769],[37.40346,126.67915],[37.40547,126.67617],[37.40654,126.67701],[37.40801,126.67739],[37.40906,126.67846],[37.40971,126.67745],[37.41003,126.67772],[37.41091,126.6787],[37.41024,126.6797],[37.4121,126.68178],[37.41293,126.68378],[37.41623,126.68741],[37.41786,126.69108],[37.41894,126.6922],[37.41797,126.69394],[37.42037,126.69644],[37.42164,126.69745],[37.42329,126.69821],[37.42498,126.69867],[37.42856,126.69912],[37.43116,126.69885],[37.43417,126.69787],[37.43518,126.69836],[37.43718,126.69888],[37.4382,126.69946],[37.44076,126.69986],[37.44098,126.70009],[37.44098,126.70057],[37.44189,126.70084],[37.44195,126.7004],[37.44154,126.70032],[37.44155,126.69998],[37.43895,126.69961],[37.43895,126.69817],[37.43583,126.69846],[37.43417,126.69787],[37.43384,126.69704],[37.43372,126.69578],[37.43368,126.69018],[37.43413,126.68939],[37.43534,126.68906],[37.43583,126.68929],[37.43629,126.68976],[37.43651,126.69077],[37.43852,126.69065],[37.43859,126.68185],[37.43953,126.67823],[37.43969,126.67227],[37.44296,126.66419],[37.44591,126.66648],[37.44629,126.66601],[37.44704,126.66659],[37.44669,126.66709],[37.44778,126.66785],[37.45029,126.66718],[37.45229,126.66754],[37.45446,126.66928],[37.45897,126.6723],[37.46122,126.67279],[37.46386,126.66932],[37.4663,126.66117],[37.46628,126.65345],[37.4634,126.64579],[37.46381,126.64464],[37.46302,126.64414],[37.4628,126.64426],[37.46236,126.64219],[37.46441,126.63601],[37.46625,126.63512],[37.46659,126.63473],[37.46903,126.63025],[37.47015,126.62752],[37.47169,126.62861],[37.47086,126.62797],[37.4709,126.62596],[37.47014,126.62546],[37.4703,126.62773],[37.47326,126.62962],[37.47509,126.63118],[37.47697,126.63058],[37.47831,126.63151],[37.4764,126.63355],[37.47591,126.63262],[37.47547,126.63313],[37.47595,126.63415],[37.47671,126.63331],[37.47989,126.63676],[37.4814,126.63998],[37.48689,126.64576],[37.48698,126.64562],[37.48149,126.63969],[37.48128,126.63968],[37.48085,126.64566],[37.48008,126.64721],[37.47848,126.65161],[37.47823,126.65179],[37.47792,126.65155],[37.478,126.65183],[37.48268,126.65889],[37.48543,126.66074],[37.49302,126.6611],[37.4932,126.66147]]],"startCoord":[37.37334,126.67149],"endCoord":[37.4932,126.66147],"waypoints":["송도제2차고지","테크노파크역","캠퍼스타운역","연수구청","선학역","인천터미널","문학경기장","학익시장","제물포역","숭의로터리","신포시장","동인천역","현대제철","가좌동차고"]},{"id":20,"company":"삼환교통","route":"4401","licensed":7,"spare":0,"authorized":7,"distance_km":37.41,"duration_min":171,"daily_trips":42,"trips_per_bus":6,"daily_km_per_bus":224,"daily_hr_per_bus":17.1,"stops":76,"origin":"송도제2차고지","dest":"인천포스코고등학교","district":"연수구","min_interval":21,"max_interval":29,"origin_first":"05:30","origin_last":"23:00","dest_first":"05:30","dest_last":"23:00","busType":"지선","source":"osrm","chains":[[[37.37334,126.67149],[37.37622,126.67426],[37.38026,126.66745],[37.38151,126.66867],[37.38063,126.67018],[37.3802,126.66979],[37.38063,126.67018],[37.38158,126.66855],[37.38032,126.66733],[37.38431,126.65877],[37.37435,126.64919],[37.37418,126.64877],[37.37433,126.64837],[37.38174,126.6429],[37.38182,126.64262],[37.3816,126.64254],[37.3779,126.64534],[37.37812,126.64558],[37.38628,126.63968],[37.38588,126.63925],[37.38608,126.6398],[37.39625,126.63304],[37.39599,126.6326],[37.3935,126.63409],[37.39379,126.6346],[37.40554,126.62712],[37.4047,126.62544],[37.40532,126.62484],[37.40786,126.62545],[37.40943,126.62499],[37.41143,126.6252],[37.41483,126.62366],[37.41483,126.62344],[37.41395,126.62366],[37.41143,126.62497],[37.40922,126.62476],[37.40767,126.62527],[37.40542,126.62466],[37.4046,126.62541],[37.40527,126.62685],[37.39599,126.6326],[37.39884,126.63583],[37.3972,126.63823],[37.39872,126.63988],[37.39538,126.64479],[37.39839,126.64802],[37.39663,126.65081],[37.39391,126.64788]]],"startCoord":[37.37334,126.67149],"endCoord":[37.39391,126.64788],"waypoints":["송도제2차고지","연세대국제캠퍼스","테크노파크역","지식정보단지역","인천대입구역","예송중","송도달빛축제공원역","국제업무지구역","커넬워크","인천포스코고"]},{"id":21,"company":"삼환교통","route":"58","licensed":12,"spare":0,"authorized":12,"distance_km":40.49,"duration_min":184,"daily_trips":64,"trips_per_bus":5.3,"daily_km_per_bus":243,"daily_hr_per_bus":16.4,"stops":100,"origin":"송도제2차고지","dest":"주안역환승정류장","district":"제물포구","min_interval":13,"max_interval":18,"origin_first":"05:00","origin_last":"23:00","dest_first":"05:00","dest_last":"23:30","busType":"간선","source":"osrm","chains":[[[37.37334,126.67149],[37.37612,126.67417],[37.3762,126.67401],[37.36144,126.65976],[37.36999,126.64589],[37.37395,126.64169],[37.37629,126.63786],[37.3753,126.63693],[37.3756,126.63639],[37.37555,126.63561],[37.37462,126.63496],[37.37383,126.63397],[37.37452,126.63286],[37.37623,126.6345],[37.37762,126.63217],[37.37842,126.63146],[37.38608,126.6398],[37.38628,126.63968],[37.38605,126.63943],[37.38588,126.63925],[37.38594,126.63966],[37.39118,126.64532],[37.39303,126.6422],[37.39291,126.64206],[37.38882,126.64894],[37.38411,126.65889],[37.39212,126.66644],[37.3972,126.67211],[37.3991,126.66876],[37.40004,126.66951],[37.40304,126.66974],[37.40286,126.67334],[37.40603,126.67674],[37.40801,126.67739],[37.40906,126.67846],[37.40971,126.67745],[37.41091,126.6787],[37.41189,126.67718],[37.41521,126.67451],[37.4168,126.67293],[37.41748,126.67092],[37.4202,126.67199],[37.42057,126.67092],[37.42082,126.67104],[37.42116,126.67022],[37.42161,126.67047],[37.42144,126.67098],[37.42161,126.67047],[37.42198,126.67093],[37.42166,126.67195],[37.42177,126.67216],[37.42464,126.66916],[37.42848,126.67101],[37.43242,126.67258],[37.43379,126.6734],[37.43603,126.67565],[37.43947,126.6778],[37.43928,126.6793],[37.43715,126.67852],[37.4372,126.67759],[37.43753,126.67808],[37.43764,126.67725],[37.4383,126.6759],[37.43886,126.67637],[37.43944,126.67636],[37.43947,126.6778],[37.44189,126.67847],[37.44682,126.67901],[37.44808,126.67963],[37.45848,126.6801],[37.45844,126.6808],[37.45977,126.68085],[37.45976,126.68014],[37.46407,126.68036],[37.46425,126.67961],[37.46462,126.67968],[37.46462,126.68007]]],"startCoord":[37.37334,126.67149],"endCoord":[37.46462,126.68007],"waypoints":["송도제2차고지","인천대공과대학","인천대입구역","해양경찰청","동막역","연수구청","청학사거리","문학터널북","시민공원역","주안역"]},{"id":22,"company":"삼환교통","route":"62","licensed":21,"spare":2,"authorized":21,"distance_km":38,"duration_min":181,"daily_trips":112,"trips_per_bus":5.3,"daily_km_per_bus":228,"daily_hr_per_bus":16.1,"stops":109,"origin":"서창공영차고지","dest":"동인천역","district":"제물포구","min_interval":7,"max_interval":10,"origin_first":"05:00","origin_last":"22:50","dest_first":"05:00","dest_last":"23:10","busType":"간선","source":"osrm","chains":[[[37.42887,126.75712],[37.42677,126.75728],[37.42628,126.75776],[37.42419,126.75552],[37.42238,126.75175],[37.42252,126.75125],[37.42672,126.74822],[37.4279,126.74788],[37.42795,126.74852],[37.42827,126.74881],[37.42779,126.74911],[37.4273,126.74873],[37.42774,126.74991],[37.42767,126.75041],[37.42818,126.75046],[37.42837,126.74999],[37.4288,126.74995],[37.42903,126.75078],[37.42987,126.75024],[37.43067,126.75192],[37.43137,126.75145],[37.43523,126.75165],[37.43785,126.74944],[37.44098,126.74941],[37.4425,126.74889],[37.44307,126.74846],[37.4441,126.74679],[37.44473,126.74638],[37.44577,126.74656],[37.44851,126.74901],[37.44761,126.74791],[37.44745,126.74724],[37.4481,126.74011],[37.4484,126.73383],[37.45308,126.73623],[37.4547,126.73786],[37.45546,126.73675],[37.45447,126.73566],[37.45554,126.73403],[37.45489,126.73333],[37.45992,126.72592],[37.46095,126.72042],[37.46705,126.70839],[37.46725,126.7078],[37.46679,126.70767],[37.46533,126.70623],[37.46422,126.70223],[37.46308,126.70076],[37.46371,126.68984],[37.4659,126.69012],[37.46681,126.68129],[37.46641,126.68124],[37.46641,126.68051],[37.46641,126.68124],[37.46681,126.68129],[37.46852,126.66502],[37.46453,126.6687],[37.46426,126.66867],[37.46415,126.66843],[37.4663,126.66117],[37.46624,126.64748],[37.46694,126.64577],[37.46775,126.64634],[37.46866,126.64786],[37.47197,126.64989],[37.473,126.64978],[37.47528,126.64807],[37.47594,126.64818],[37.47723,126.64929],[37.47589,126.64463],[37.47286,126.63574],[37.4755,126.63308]]],"startCoord":[37.42887,126.75712],"endCoord":[37.4755,126.63308],"waypoints":["서창공영차고지","서창2지구","남동구청역","만수동","간석오거리역","주안북부역","제물포역","송림오거리","동인천역"]},{"id":23,"company":"삼환교통","route":"79","licensed":15,"spare":0,"authorized":15,"distance_km":62.5,"duration_min":273,"daily_trips":54,"trips_per_bus":3.6,"daily_km_per_bus":250,"daily_hr_per_bus":16.4,"stops":154,"origin":"뷰티풀파크버스공영차고지","dest":"인천성모병원종점지주차장","district":"서구","min_interval":16,"max_interval":20,"origin_first":"04:30","origin_last":"22:20","dest_first":"05:10","dest_last":"23:40","busType":"간선","source":"osrm","chains":[[[37.60661,126.61441],[37.60631,126.61335],[37.61004,126.60998],[37.61136,126.60915],[37.61205,126.60915],[37.61194,126.60964],[37.61162,126.6095],[37.60986,126.61114],[37.61017,126.61186],[37.60881,126.61455],[37.6071,126.62111],[37.60706,126.62223],[37.60799,126.62816],[37.60914,126.6383],[37.60356,126.63914],[37.60252,126.63948],[37.59829,126.64159],[37.59534,126.6436],[37.59645,126.64622],[37.59877,126.65064],[37.59872,126.65097],[37.60017,126.65275],[37.60135,126.6557],[37.60169,126.6555],[37.60207,126.65649],[37.60239,126.65539],[37.60284,126.65554],[37.6021,126.65771],[37.59933,126.66324],[37.59807,126.66664],[37.59725,126.66765],[37.59684,126.66729],[37.59417,126.66702],[37.59367,126.67318],[37.59347,126.67359],[37.59323,126.6738],[37.59157,126.67317],[37.59028,126.6734],[37.5875,126.67506],[37.58413,126.67623],[37.58329,126.67621],[37.58061,126.67537],[37.57645,126.67526],[37.57578,126.67534],[37.57317,126.67641],[37.56747,126.67652],[37.56567,126.67733],[37.56572,126.67753],[37.56801,126.67664],[37.56829,126.6763],[37.56841,126.67307],[37.56817,126.67014],[37.56829,126.6763],[37.56719,126.67646],[37.56567,126.67733],[37.56477,126.67751],[37.55219,126.67713],[37.5521,126.68216],[37.54761,126.68201],[37.54761,126.68138],[37.54907,126.68141],[37.54906,126.68203],[37.5521,126.68216],[37.55183,126.6911],[37.55058,126.70053],[37.54991,126.70228],[37.54638,126.70847],[37.54398,126.71495],[37.54277,126.73709],[37.5427,126.73912],[37.54288,126.73933],[37.5369,126.7388],[37.53695,126.73797],[37.5369,126.7388],[37.53062,126.73816],[37.53055,126.73367],[37.53012,126.73356],[37.51156,126.73171],[37.51149,126.73293],[37.51195,126.73301],[37.5119,126.73403],[37.51211,126.73451],[37.51245,126.73468],[37.51317,126.73437],[37.51331,126.73522],[37.50975,126.73654],[37.50672,126.73651],[37.50649,126.74228],[37.50361,126.743],[37.50165,126.74377],[37.49938,126.74323],[37.49542,126.74177],[37.4941,126.74178],[37.4934,126.74091],[37.48908,126.74008],[37.48653,126.73922],[37.48589,126.74208],[37.48695,126.74244],[37.48816,126.74246],[37.48821,126.7411],[37.48627,126.74036],[37.48682,126.73759],[37.48757,126.7251],[37.48526,126.72438],[37.48452,126.72451]]],"startCoord":[37.60661,126.61441],"endCoord":[37.48452,126.72451],"waypoints":["뷰티풀파크차고지","검단사거리역","마전역","완정역","독정역","검암역입구","공촌사거리","계산역","계양구청","삼산사거리","삼산체육관역","부개역","인천성모병원"]},{"id":24,"company":"삼환교통","route":"급행99","licensed":9,"spare":0,"authorized":9,"distance_km":56.1,"duration_min":205,"daily_trips":44,"trips_per_bus":4.9,"daily_km_per_bus":281,"daily_hr_per_bus":16.7,"stops":66,"origin":"송도제2차고지","dest":"송내역남부","district":"연수구","min_interval":19,"max_interval":27,"origin_first":"05:00","origin_last":"22:00","dest_first":"06:00","dest_last":"23:00","busType":"급행","source":"osrm","chains":[[[37.37334,126.67149],[37.37622,126.67426],[37.38032,126.66733],[37.37859,126.66575],[37.37673,126.66873],[37.37646,126.66855],[37.37606,126.66919],[37.37563,126.66942],[37.37578,126.66967],[37.37646,126.66855],[37.37673,126.66873],[37.37859,126.66575],[37.38026,126.66745],[37.38417,126.65913],[37.38431,126.65877],[37.38031,126.65487],[37.38016,126.65507],[37.38859,126.66313],[37.38871,126.66295],[37.38563,126.66006],[37.38604,126.6594],[37.38909,126.66232],[37.38859,126.66313],[37.39212,126.66644],[37.3972,126.67211],[37.3991,126.66876],[37.40004,126.66951],[37.40304,126.66974],[37.40286,126.67334],[37.40547,126.67617],[37.4045,126.67761],[37.40493,126.67809],[37.40449,126.67871],[37.40464,126.67883],[37.40493,126.67837],[37.4045,126.67761],[37.40547,126.67617],[37.40654,126.67701],[37.40808,126.67744],[37.41201,126.68166],[37.41293,126.68378],[37.41437,126.68538],[37.41267,126.68814],[37.41212,126.68756],[37.41383,126.68479],[37.41623,126.68741],[37.41786,126.69108],[37.41894,126.6922],[37.41537,126.69818],[37.41022,126.7091],[37.40885,126.71252],[37.40478,126.71127],[37.40437,126.71367],[37.40444,126.71598],[37.39965,126.71708],[37.40091,126.72444],[37.40287,126.7239],[37.40435,126.72395],[37.40779,126.72293],[37.4089,126.72314],[37.41303,126.72583],[37.41606,126.7271],[37.41796,126.72827],[37.42116,126.73175],[37.42047,126.74332],[37.41996,126.74531],[37.42112,126.746],[37.42166,126.74679],[37.4219,126.74783],[37.4219,126.75016],[37.42224,126.75141],[37.42623,126.74851],[37.4279,126.74788],[37.42795,126.74852],[37.42827,126.74881],[37.42779,126.74911],[37.4273,126.74873],[37.42774,126.74991],[37.42767,126.75041],[37.42818,126.75046],[37.42837,126.74999],[37.4288,126.74995],[37.42903,126.75078],[37.42984,126.75028],[37.43015,126.74965],[37.43024,126.74877],[37.43001,126.74729],[37.43332,126.74693],[37.43491,126.74604],[37.43572,126.74465],[37.43598,126.74333],[37.43608,126.73223],[37.43958,126.73217],[37.4396,126.73881],[37.44611,126.73881],[37.44662,126.73901],[37.44808,126.74033],[37.4484,126.73383],[37.45292,126.73618],[37.45195,126.73777],[37.45128,126.7397],[37.45006,126.74608],[37.45016,126.74635],[37.45291,126.7478],[37.45614,126.74817],[37.45895,126.749],[37.45918,126.74942],[37.4592,126.7509],[37.45739,126.75117],[37.45935,126.75113],[37.45938,126.74965],[37.4597,126.74934],[37.46198,126.75089],[37.46378,126.7533],[37.46458,126.75401],[37.46562,126.7544],[37.46751,126.75463],[37.47258,126.75496],[37.47395,126.75475],[37.47536,126.75373],[37.4772,126.75182],[37.47874,126.7513],[37.48022,126.75146],[37.48313,126.75306],[37.48779,126.75353],[37.4915,126.7546],[37.49152,126.75436],[37.48748,126.75337]]],"startCoord":[37.37334,126.67149],"endCoord":[37.48748,126.75337],"waypoints":["송도제2차고지","겐트대글로벌캠퍼스","테크노파크역","캠퍼스타운역","동막역","동춘역","원인재역","신연수역","인천논현역","서창2지구","남동체육관","남동구청역","인천대공원","송내역남부"]},{"id":25,"company":"미추홀교통","route":"12","licensed":33,"spare":2,"authorized":33,"distance_km":62.76,"duration_min":299,"daily_trips":116,"trips_per_bus":3.5,"daily_km_per_bus":251,"daily_hr_per_bus":17.5,"stops":153,"origin":"항동7가버스차고지(삼거리)","dest":"금마초등학교","district":"제물포구","min_interval":8,"max_interval":10,"origin_first":"04:40","origin_last":"22:20","dest_first":"05:00","dest_last":"23:40","busType":"간선","source":"osrm","chains":[[[37.4505,126.605],[37.45239,126.60027],[37.454,126.60029],[37.45724,126.60528],[37.45647,126.60698],[37.45939,126.6111],[37.45537,126.62183],[37.45489,126.62264],[37.45486,126.62349],[37.45356,126.62733],[37.45829,126.6305],[37.45884,126.62789],[37.45962,126.62582],[37.46166,126.62711],[37.466,126.61597],[37.46652,126.61635],[37.46359,126.62382],[37.46682,126.62575],[37.46708,126.62557],[37.46845,126.62238],[37.47018,126.62389],[37.47015,126.62752],[37.4703,126.62773],[37.47169,126.62861],[37.47086,126.62797],[37.4709,126.62596],[37.47034,126.62545],[37.47014,126.62546],[37.47013,126.62591],[37.4703,126.62773],[37.47326,126.62962],[37.47509,126.63118],[37.47697,126.63058],[37.47831,126.63151],[37.4764,126.63355],[37.47591,126.63262],[37.47547,126.63313],[37.47592,126.63408],[37.47332,126.63697],[37.47735,126.64969],[37.47622,126.64952],[37.47657,126.65177],[37.47616,126.65196],[37.47611,126.65243],[37.47726,126.65344],[37.47755,126.65246],[37.47718,126.65152],[37.47739,126.65139],[37.47788,126.6523],[37.4782,126.65208],[37.48268,126.65889],[37.47832,126.66751],[37.47881,126.66794],[37.47837,126.66849],[37.47854,126.66863],[37.47881,126.66794],[37.47832,126.66751],[37.47676,126.67046],[37.48214,126.6738],[37.48332,126.67609],[37.48428,126.67683],[37.48709,126.68005],[37.49309,126.68041],[37.49449,126.6808],[37.49561,126.68044],[37.4977,126.68064],[37.49856,126.67802],[37.51575,126.67905],[37.51639,126.67916],[37.51698,126.67956],[37.51905,126.68243],[37.52178,126.67922],[37.52251,126.67741],[37.52289,126.6772],[37.52484,126.67731],[37.52512,126.67006],[37.52491,126.66981],[37.52471,126.67008],[37.52428,126.68222],[37.52363,126.68659],[37.52388,126.68891],[37.52381,126.69189],[37.52522,126.69568],[37.52532,126.70795],[37.52458,126.70788],[37.52461,126.71071],[37.52534,126.71076],[37.52546,126.72228],[37.51649,126.72148],[37.51064,126.7207],[37.5075,126.72055],[37.50571,126.72128],[37.49192,126.72316],[37.49133,126.72261],[37.49108,126.71639],[37.49043,126.71646],[37.48923,126.71731],[37.48956,126.71984],[37.48901,126.7232],[37.48888,126.72546],[37.48757,126.7251],[37.48682,126.73759],[37.48627,126.74036],[37.48817,126.74102],[37.48816,126.74246],[37.48695,126.74244],[37.48589,126.74208],[37.48497,126.7462],[37.48376,126.74564],[37.48157,126.74569],[37.48131,126.74635],[37.48099,126.74644]]],"startCoord":[37.4505,126.605],"endCoord":[37.48099,126.74644],"waypoints":["항동7가버스차고지","연안부두","인천출입국청","신포시장","동인천역","재능대","인천의료원","가좌초","가정역","효성사거리","갈산역","부평구청역","부평시장역","부평역","부개역","일신동금마초"]},{"id":26,"company":"미추홀교통","route":"75","licensed":10,"spare":0,"authorized":10,"distance_km":34.2,"duration_min":149,"daily_trips":72,"trips_per_bus":7.2,"daily_km_per_bus":274,"daily_hr_per_bus":17.9,"stops":68,"origin":"왕길동(기점)","dest":"귤현차량사업소","district":"제물포구","min_interval":13,"max_interval":17,"origin_first":"05:00","origin_last":"23:00","dest_first":"","dest_last":"","busType":"간선","source":"osm","chains":[[[37.56894,126.74473],[37.56769,126.74439],[37.56646,126.74449],[37.56521,126.74507],[37.56453,126.74494],[37.564,126.74457],[37.56384,126.74399],[37.56392,126.74245],[37.56489,126.7425],[37.56658,126.74223]],[[37.56727,126.74181],[37.56936,126.74023],[37.57034,126.74003],[37.57079,126.73929],[37.57064,126.73652],[37.57098,126.73623],[37.57135,126.73191],[37.57123,126.73092],[37.57029,126.72932],[37.57102,126.72976],[37.57508,126.72993],[37.57538,126.73014],[37.57563,126.73081],[37.57553,126.73225],[37.57685,126.73581],[37.57946,126.73433],[37.57926,126.73271],[37.5782,126.72927],[37.57697,126.7272],[37.57643,126.72591],[37.57631,126.72401],[37.57643,126.72288],[37.57606,126.72154],[37.57652,126.71954],[37.57902,126.71462],[37.57933,126.71365],[37.57942,126.71175],[37.57876,126.70805],[37.58618,126.71332],[37.58774,126.71384],[37.59034,126.71362],[37.59673,126.71265],[37.5976,126.71196],[37.60092,126.70816],[37.60113,126.70772],[37.60242,126.70109],[37.60266,126.69847],[37.59833,126.69915],[37.59585,126.69897],[37.59448,126.69933],[37.59344,126.69925],[37.59409,126.69139],[37.59465,126.68707],[37.59383,126.6797],[37.59369,126.6767]]],"startCoord":[37.56894,126.74473],"endCoord":[37.59369,126.6767],"waypoints":["왕길동(기점)","귤현차량사업소"]},{"id":27,"company":"미추홀교통","route":"76","licensed":7,"spare":1,"authorized":7,"distance_km":40.78,"duration_min":182,"daily_trips":41,"trips_per_bus":5.9,"daily_km_per_bus":245,"daily_hr_per_bus":17.8,"stops":103,"origin":"마전지구버스차고지","dest":"박촌역","district":"제물포구","min_interval":20,"max_interval":30,"origin_first":"04:55","origin_last":"22:50","dest_first":"06:10","dest_last":"00:05","busType":"간선","source":"osm","chains":[[[37.55479,126.74539],[37.55639,126.74565],[37.55665,126.74795],[37.55813,126.74962],[37.55865,126.75237],[37.55864,126.75479],[37.55913,126.75853],[37.56224,126.75815],[37.56293,126.75563],[37.56414,126.75608],[37.56551,126.75485],[37.56602,126.75399],[37.56715,126.74959]],[[37.59289,126.7246],[37.59003,126.72083],[37.58956,126.71886],[37.5931,126.71831],[37.59831,126.71418],[37.59752,126.71289],[37.59705,126.71158],[37.59655,126.70758],[37.59473,126.70783],[37.59162,126.70761],[37.59189,126.70521],[37.59299,126.70254],[37.59424,126.70176],[37.59662,126.70076],[37.59921,126.70007],[37.59939,126.69978],[37.59933,126.69901],[37.60266,126.69847],[37.61109,126.69852],[37.61249,126.69846],[37.61355,126.69818],[37.61502,126.69734],[37.61603,126.69628],[37.61691,126.69478],[37.61924,126.69287]],[[37.58033,126.7279],[37.57964,126.72936],[37.57996,126.73078],[37.57934,126.73308],[37.57946,126.73433],[37.57693,126.73583],[37.57553,126.73225],[37.57563,126.73081],[37.57538,126.73014],[37.57508,126.72993],[37.57102,126.72976],[37.57042,126.72931],[37.57021,126.72941],[37.57115,126.73073],[37.57135,126.73191],[37.57098,126.73623],[37.57064,126.73652],[37.57079,126.73974],[37.57165,126.73919],[37.57129,126.74447],[37.57119,126.74463],[37.57067,126.74467],[37.5707,126.74594],[37.57042,126.74783],[37.56715,126.74779]]],"startCoord":[37.55479,126.74539],"endCoord":[37.56715,126.74779],"waypoints":["마전지구버스차고지","박촌역"]},{"id":28,"company":"미추홀교통","route":"77","licensed":6,"spare":0,"authorized":6,"distance_km":43.4,"duration_min":174,"daily_trips":36,"trips_per_bus":6,"daily_km_per_bus":260,"daily_hr_per_bus":17.4,"stops":100,"origin":"왕길동(기점)","dest":"계양역","district":"제물포구","min_interval":25,"max_interval":33,"origin_first":"04:50","origin_last":"22:50","dest_first":"05:15","dest_last":"23:40","busType":"간선","source":"osrm","chains":[[[37.60364,126.63461],[37.60348,126.63533],[37.60266,126.63579],[37.60257,126.63744],[37.60222,126.63795],[37.60189,126.63796],[37.60153,126.63758],[37.60128,126.63765],[37.6013,126.64005],[37.59829,126.64159],[37.59534,126.6436],[37.59645,126.64622],[37.59877,126.65064],[37.59872,126.65097],[37.60017,126.65275],[37.60135,126.6557],[37.60169,126.6555],[37.60207,126.65649],[37.60239,126.65539],[37.60284,126.65554],[37.6021,126.65771],[37.59933,126.66324],[37.59874,126.66509],[37.59755,126.66446],[37.59662,126.66576],[37.59552,126.66618],[37.59577,126.66717],[37.59417,126.66702],[37.59363,126.67262],[37.59369,126.6767],[37.59465,126.68707],[37.59344,126.69925],[37.59448,126.69933],[37.59618,126.69898],[37.59646,126.69942],[37.59687,126.69945],[37.59684,126.70069],[37.59402,126.70187],[37.59402,126.70267],[37.59323,126.70417],[37.59247,126.70374],[37.59189,126.70521],[37.59162,126.70762],[37.59239,126.71414],[37.59281,126.7151],[37.59332,126.71473],[37.59455,126.71725],[37.59399,126.7177],[37.59585,126.72189],[37.59218,126.72527],[37.59155,126.7256],[37.59062,126.72554],[37.58782,126.72416],[37.58711,126.72408],[37.58033,126.7279],[37.57867,126.72962],[37.57672,126.73507],[37.57553,126.73225],[37.5756,126.73053],[37.57527,126.73004],[37.57118,126.72979],[37.57029,126.72931],[37.57129,126.73114],[37.57131,126.73388],[37.57082,126.73667],[37.57104,126.73616]]],"startCoord":[37.60364,126.63461],"endCoord":[37.57104,126.73616],"waypoints":["왕길동","왕길역","검단사거리역","마전고","신검단중앙역","원당사거리","아라역","계양역"]},{"id":29,"company":"선진여객","route":"1200","licensed":9,"spare":1,"authorized":8,"distance_km":62.4,"duration_min":180,"daily_trips":32,"trips_per_bus":4,"daily_km_per_bus":250,"daily_hr_per_bus":12,"stops":47,"origin":"범양아파트(종점)","dest":"홍대입구역","district":"서해구","min_interval":25,"max_interval":50,"origin_first":"05:00","origin_last":"23:10","dest_first":"06:20","dest_last":"00:30","busType":"광역","source":"osrm","chains":[[[37.49597,126.67967],[37.4957,126.68045],[37.49449,126.6808],[37.49343,126.68045],[37.49129,126.68031],[37.49134,126.67861],[37.49318,126.67874],[37.49309,126.68041],[37.49661,126.68413],[37.49766,126.6857],[37.50106,126.68846],[37.50305,126.69029],[37.5042,126.6917],[37.50473,126.69285],[37.50492,126.69405],[37.50457,126.69949],[37.50894,126.69991],[37.50824,126.70911],[37.51721,126.71],[37.51649,126.72148],[37.51064,126.7207],[37.5075,126.72055],[37.50648,126.74395],[37.50597,126.74845],[37.5156,126.75007],[37.5264,126.75224],[37.52726,126.75277],[37.52779,126.75385],[37.52759,126.75528],[37.52662,126.75661],[37.52593,126.757],[37.52314,126.75763],[37.52271,126.75823],[37.52276,126.75888],[37.52379,126.76111],[37.52396,126.76205],[37.52416,126.77717],[37.52358,126.78377],[37.5214,126.80117],[37.52125,126.80546],[37.52186,126.81124],[37.5249,126.83177],[37.52788,126.84984],[37.53069,126.87204],[37.531,126.87474],[37.53084,126.87496],[37.53032,126.87484],[37.53007,126.87677],[37.53404,126.87769],[37.53468,126.87818],[37.53734,126.88545],[37.53827,126.88495],[37.53876,126.88508],[37.53989,126.88795],[37.54004,126.88876],[37.53989,126.8898],[37.53591,126.89789],[37.54232,126.90298],[37.5458,126.9071],[37.54817,126.91025],[37.54905,126.91325],[37.55264,126.91826],[37.55277,126.91812],[37.54939,126.91353],[37.54924,126.91345],[37.54883,126.91402],[37.54917,126.91383],[37.54956,126.91406],[37.55725,126.92444]]],"startCoord":[37.49597,126.67967],"endCoord":[37.55725,126.92444],"waypoints":["범양아파트","가좌초","산곡역","청천동","부평구청역","굴포천역","삼산체육관역","선유고","합정역","홍대입구역"]},{"id":30,"company":"선진여객","route":"595","licensed":5,"spare":0,"authorized":5,"distance_km":26.91,"duration_min":139,"daily_trips":37,"trips_per_bus":7.4,"daily_km_per_bus":215,"daily_hr_per_bus":17.1,"stops":67,"origin":"서인천세무서","dest":"태평아파트1차(B)","district":"서해구","min_interval":23,"max_interval":33,"origin_first":"05:30","origin_last":"23:00","dest_first":"05:30","dest_last":"00:00","busType":"지선","source":"osrm","chains":[[[37.53549,126.65222],[37.53513,126.65243],[37.53524,126.65328],[37.53609,126.65329],[37.53619,126.63656],[37.53418,126.63657],[37.53418,126.63716],[37.53357,126.63741],[37.5336,126.63976],[37.53419,126.63995],[37.53419,126.6406],[37.53598,126.64061],[37.53602,126.65645],[37.5318,126.65646],[37.53181,126.6599],[37.54027,126.65985],[37.54024,126.6652],[37.53996,126.66635],[37.53894,126.66825],[37.5385,126.66964],[37.53777,126.67648],[37.5421,126.67672],[37.54202,126.68059],[37.54301,126.68179],[37.54288,126.68418],[37.54266,126.68432],[37.54275,126.68329],[37.54265,126.6844],[37.54288,126.68434],[37.54301,126.68179],[37.54363,126.68184],[37.5438,126.67682],[37.55219,126.67713],[37.55231,126.6731],[37.55823,126.67311],[37.55827,126.67153],[37.55934,126.67169],[37.55931,126.67314],[37.5645,126.67332],[37.56501,126.67365],[37.56536,126.67435],[37.56538,126.67596],[37.56572,126.67753],[37.56801,126.67664],[37.56829,126.6763],[37.56841,126.67307],[37.5682,126.67014],[37.56813,126.67429],[37.56837,126.67513]]],"startCoord":[37.53549,126.65222],"endCoord":[37.56837,126.67513],"waypoints":["서인천세무서","청라호수공원","청라1동행정복지센터","국제성모병원","서구청역","태평아파트","검암역입구"]},{"id":31,"company":"선진여객","route":"72","licensed":20,"spare":1,"authorized":19,"distance_km":74.2,"duration_min":333,"daily_trips":59,"trips_per_bus":3.1,"daily_km_per_bus":297,"daily_hr_per_bus":17.2,"stops":169,"origin":"검암역로열파크씨티푸르지오1단지","dest":"능허대공원","district":"검단구","min_interval":15,"max_interval":20,"origin_first":"05:00","origin_last":"22:30","dest_first":"05:20","dest_last":"22:30","busType":"간선","source":"osrm","chains":[[[37.57621,126.67529],[37.57348,126.67636],[37.56771,126.67647],[37.56511,126.67749],[37.55219,126.67713],[37.55283,126.64975],[37.55814,126.63747],[37.55851,126.63544],[37.55707,126.62889],[37.55399,126.61807],[37.55676,126.62815],[37.55832,126.63544],[37.55789,126.63764],[37.55283,126.64975],[37.55231,126.66175],[37.55242,126.66388],[37.5403,126.6634],[37.54008,126.66602],[37.53887,126.66841],[37.53844,126.66992],[37.53777,126.67648],[37.52967,126.67611],[37.52839,126.67637],[37.52598,126.6774],[37.52484,126.67731],[37.52515,126.66928],[37.51362,126.66861],[37.51374,126.66376],[37.51035,126.66359],[37.51374,126.66376],[37.51295,126.6621],[37.48548,126.66076],[37.48268,126.65889],[37.47976,126.65436],[37.47856,126.65614],[37.47743,126.65511],[37.47698,126.65431],[37.47756,126.65354],[37.47788,126.6523],[37.47739,126.65139],[37.47718,126.65152],[37.47755,126.65246],[37.47726,126.65344],[37.47609,126.65238],[37.47616,126.65196],[37.47657,126.65177],[37.47622,126.64952],[37.47735,126.64969],[37.47332,126.63697],[37.47679,126.63323],[37.4764,126.63355],[37.47591,126.63262],[37.47547,126.63313],[37.47592,126.63408],[37.47332,126.63697],[37.47219,126.63359],[37.47177,126.63117],[37.47232,126.6289],[37.47086,126.62797],[37.4709,126.62596],[37.47034,126.62545],[37.47014,126.62546],[37.47015,126.62752],[37.46903,126.63025],[37.46659,126.63473],[37.46625,126.63512],[37.46403,126.63616],[37.46139,126.63799],[37.46046,126.63814],[37.46084,126.63843],[37.45992,126.64141],[37.4575,126.64677],[37.45636,126.64998],[37.45274,126.64788],[37.45081,126.64868],[37.44905,126.64978],[37.44611,126.65045],[37.44504,126.65045],[37.44098,126.6493],[37.43995,126.64966],[37.43871,126.6494],[37.43729,126.64862],[37.43646,126.64734],[37.43357,126.64606],[37.43107,126.6463],[37.42836,126.65458],[37.4273,126.66011],[37.42757,126.6602],[37.42931,126.65658],[37.42771,126.66006],[37.4273,126.66011],[37.42782,126.65745],[37.42463,126.65577],[37.4228,126.65357],[37.42233,126.64696],[37.42178,126.64535],[37.42056,126.64631],[37.42006,126.64783],[37.41908,126.64912]]],"startCoord":[37.57621,126.67529],"endCoord":[37.41908,126.64912],"waypoints":["검암푸르지오","청라국제도시역","가정역","SK인천석유화학","재능대","동인천역","신포시장","숭의역","송도역","능허대공원"]},{"id":32,"company":"선진여객","route":"80","licensed":25,"spare":1,"authorized":24,"distance_km":57.5,"duration_min":262,"daily_trips":96,"trips_per_bus":4,"daily_km_per_bus":230,"daily_hr_per_bus":17.5,"stops":145,"origin":"청라BRT통합차고지","dest":"송내역.로데오거리","district":"서해구","min_interval":10,"max_interval":13,"origin_first":"05:00","origin_last":"22:30","dest_first":"05:10","dest_last":"23:00","busType":"간선","source":"osrm","chains":[[[37.52905,126.6188],[37.52304,126.62118],[37.51696,126.62416],[37.51631,126.62423],[37.51509,126.62378],[37.51469,126.62311],[37.51421,126.61808],[37.51444,126.61706],[37.51488,126.61642],[37.51539,126.61621],[37.51599,126.61648],[37.51628,126.61717],[37.51646,126.62061],[37.51715,126.62382],[37.51888,126.6284],[37.52174,126.63486],[37.52346,126.63384],[37.52524,126.6378],[37.52855,126.63667],[37.53418,126.63657],[37.53418,126.63716],[37.53357,126.63741],[37.5336,126.63976],[37.53419,126.63995],[37.53419,126.6406],[37.53598,126.64061],[37.53602,126.65645],[37.52986,126.65647],[37.52975,126.66244],[37.52546,126.66258],[37.52474,126.66888],[37.5245,126.67627],[37.52462,126.67677],[37.52487,126.67656],[37.52512,126.67009],[37.52491,126.66981],[37.52471,126.67008],[37.52424,126.68283],[37.52363,126.68627],[37.52388,126.68891],[37.52381,126.69189],[37.52522,126.69568],[37.52532,126.70795],[37.52458,126.70788],[37.52461,126.71071],[37.52534,126.71076],[37.52546,126.72228],[37.53054,126.72255],[37.53054,126.7211],[37.53177,126.7211],[37.53178,126.72257],[37.52546,126.72228],[37.52554,126.73314],[37.51764,126.7323],[37.51718,126.73932],[37.51425,126.73907],[37.51204,126.74066],[37.50361,126.743],[37.50165,126.74377],[37.49977,126.75851],[37.49879,126.75835],[37.49859,126.75934],[37.49807,126.75923],[37.49826,126.75797],[37.49703,126.75772],[37.49725,126.75595],[37.48918,126.75364]]],"startCoord":[37.52905,126.6188],"endCoord":[37.48918,126.75364],"waypoints":["청라BRT통합차고지","청라호수공원","청라1동행정복지센터","가정역","효성사거리","작전역","부천법원","송내역로데오"]},{"id":33,"company":"선진여객","route":"86","licensed":7,"spare":0,"authorized":7,"distance_km":50.62,"duration_min":205,"daily_trips":36,"trips_per_bus":5.1,"daily_km_per_bus":304,"daily_hr_per_bus":17.6,"stops":92,"origin":"원창동(기점)","dest":"신방화역7번출구","district":"서해구","min_interval":25,"max_interval":34,"origin_first":"04:30","origin_last":"22:30","dest_first":"05:50","dest_last":"00:00","busType":"간선","source":"osrm","chains":[[[37.51537,126.65325],[37.51503,126.65411],[37.5145,126.65374],[37.51522,126.652],[37.51544,126.65087],[37.51819,126.65096],[37.51764,126.67101],[37.51627,126.67093],[37.51635,126.66877],[37.52473,126.66925],[37.5245,126.67627],[37.52475,126.67681],[37.52512,126.67006],[37.52491,126.66981],[37.52471,126.67008],[37.52428,126.68222],[37.52363,126.68659],[37.52388,126.68891],[37.52381,126.69189],[37.52522,126.69568],[37.52532,126.70795],[37.52458,126.70788],[37.52461,126.71071],[37.52534,126.71076],[37.52546,126.72228],[37.52748,126.72252],[37.53758,126.72259],[37.5372,126.72781],[37.53827,126.73265],[37.53784,126.7389],[37.5369,126.7388],[37.53695,126.73797],[37.5369,126.7388],[37.54261,126.73938],[37.54288,126.73933],[37.54322,126.73823],[37.54384,126.73792],[37.54424,126.73799],[37.54851,126.74147],[37.54997,126.74219],[37.55084,126.74343],[37.55245,126.74401],[37.55288,126.74443],[37.55345,126.74369],[37.55385,126.74402],[37.55331,126.74487],[37.55288,126.74443],[37.55345,126.74369],[37.55385,126.74402],[37.55438,126.7453],[37.55639,126.74565],[37.55665,126.74795],[37.55803,126.74937],[37.55869,126.75312],[37.55953,126.75335],[37.56005,126.75432],[37.56016,126.75698],[37.56098,126.75688],[37.56109,126.75818],[37.55913,126.75853],[37.55915,126.76],[37.55652,126.76909],[37.55808,126.76961],[37.55914,126.76972],[37.56924,126.76937],[37.57035,126.76959],[37.57126,126.77029],[37.57733,126.77776],[37.58057,126.77998],[37.58328,126.78136],[37.58379,126.78181],[37.58434,126.78291],[37.58641,126.78987],[37.5866,126.7912],[37.58553,126.79507],[37.58375,126.79789],[37.58289,126.79833],[37.58073,126.7985],[37.57902,126.7997],[37.57819,126.79735],[37.57843,126.79855],[37.57902,126.7997],[37.5742,126.80289],[37.56237,126.80676],[37.56196,126.80626],[37.56258,126.8002],[37.56244,126.79958],[37.56027,126.82051],[37.56048,126.82011],[37.56084,126.81707],[37.56116,126.81661],[37.56751,126.8168]]],"startCoord":[37.51537,126.65325],"endCoord":[37.56751,126.8168],"waypoints":["원창동","신현여중","가정역","효성사거리","작전역","계양구청","임학역","박촌역","동양지구","개화역","김포공항","송정역","신방화역"]},{"id":34,"company":"선진여객","route":"87","licensed":30,"spare":2,"authorized":28,"distance_km":59,"duration_min":281,"daily_trips":105,"trips_per_bus":3.8,"daily_km_per_bus":236,"daily_hr_per_bus":17.6,"stops":145,"origin":"드림파크야생화단지","dest":"송내역.로데오거리","district":"검단구","min_interval":8,"max_interval":12,"origin_first":"05:00","origin_last":"22:40","dest_first":"05:30","dest_last":"23:10","busType":"간선","source":"osm","chains":[[[37.57772,126.66165],[37.57793,126.66705],[37.57772,126.66794],[37.57693,126.66932],[37.57694,126.67525],[37.58061,126.67537],[37.58391,126.67626],[37.5875,126.67505],[37.58994,126.67353],[37.59113,126.67317],[37.59188,126.67323],[37.59365,126.67393],[37.59383,126.6797],[37.59465,126.68707],[37.59409,126.69139],[37.59322,126.70175],[37.59189,126.70521],[37.59162,126.70716]],[[37.59123,126.70758],[37.58858,126.70729],[37.58956,126.71886],[37.59003,126.72083],[37.59289,126.7246],[37.59194,126.72542],[37.59113,126.72564],[37.58782,126.72416],[37.58711,126.72408],[37.58033,126.7279],[37.57964,126.72936],[37.57996,126.73078],[37.57934,126.73308],[37.57946,126.73433],[37.57693,126.73583],[37.57553,126.73225],[37.57563,126.73081],[37.57538,126.73014],[37.57508,126.72993],[37.57102,126.72976],[37.57029,126.72932],[37.57123,126.73092],[37.57135,126.73191],[37.57098,126.73623],[37.57064,126.73652],[37.57079,126.73929],[37.57034,126.74003],[37.56936,126.74023],[37.56727,126.74181]],[[37.56658,126.74223],[37.56489,126.7425],[37.56392,126.74245],[37.56391,126.74263],[37.56388,126.74433],[37.56453,126.74494],[37.56548,126.74505],[37.56631,126.74453],[37.56714,126.74444],[37.56715,126.74959],[37.56594,126.75424],[37.56427,126.75603],[37.56387,126.75607],[37.56293,126.75563],[37.56224,126.75815],[37.55913,126.75853],[37.55864,126.75479],[37.55865,126.75237],[37.5582,126.74991],[37.55789,126.74917],[37.55665,126.74795],[37.55639,126.74565],[37.55362,126.74509],[37.55245,126.74401],[37.55084,126.74343],[37.54997,126.74218],[37.54851,126.74147],[37.53986,126.73455],[37.53815,126.73438],[37.53775,126.74025],[37.5379,126.74161],[37.53367,126.74117],[37.53384,126.73847],[37.53038,126.73813]],[[37.53062,126.73786],[37.53071,126.73804],[37.53055,126.73367],[37.50702,126.73129],[37.50671,126.7349],[37.50648,126.74395],[37.5057,126.75046],[37.50581,126.75464],[37.50483,126.76158],[37.50477,126.76316],[37.49335,126.7608],[37.49407,126.75519],[37.48968,126.75377]],[[37.59162,126.70716],[37.59123,126.70758]]],"startCoord":[37.57772,126.66165],"endCoord":[37.59123,126.70758],"waypoints":["드림파크야생화단지","송내역.로데오거리"]},{"id":35,"company":"선진여객","route":"9300","licensed":13,"spare":1,"authorized":12,"distance_km":139.69,"duration_min":250,"daily_trips":39,"trips_per_bus":3.3,"daily_km_per_bus":559,"daily_hr_per_bus":13.5,"stops":85,"origin":"청라BRT차고지입구","dest":"강남역","district":"서해구","min_interval":15,"max_interval":40,"origin_first":"04:30","origin_last":"22:50","dest_first":"06:10","dest_last":"00:30","busType":"광역","source":"osrm","chains":[[[37.52905,126.6188],[37.52304,126.62118],[37.51696,126.62416],[37.51631,126.62423],[37.51509,126.62378],[37.51469,126.62311],[37.51421,126.61808],[37.51444,126.61706],[37.51488,126.61642],[37.51539,126.61621],[37.51599,126.61648],[37.51628,126.61717],[37.51646,126.62061],[37.51715,126.62382],[37.52464,126.641],[37.52533,126.64288],[37.52563,126.64442],[37.52581,126.65284],[37.52564,126.6605],[37.52474,126.66888],[37.5245,126.67627],[37.52462,126.67677],[37.52487,126.67656],[37.52512,126.67009],[37.52491,126.66981],[37.52471,126.67008],[37.52424,126.68283],[37.52363,126.68627],[37.52388,126.68891],[37.52381,126.69189],[37.52522,126.69568],[37.52546,126.72228],[37.53054,126.72255],[37.53054,126.7211],[37.53177,126.7211],[37.53178,126.72257],[37.52495,126.72224],[37.51649,126.72148],[37.51064,126.7207],[37.5075,126.72055],[37.50646,126.74478],[37.50585,126.75029],[37.50583,126.75314],[37.50061,126.75207],[37.49977,126.75851],[37.49879,126.75835],[37.49859,126.75934],[37.49807,126.75923],[37.49826,126.75797],[37.49703,126.75772],[37.49414,126.77984],[37.48691,126.78901],[37.4868,126.7895],[37.48562,126.79121],[37.48449,126.79238],[37.48425,126.79402],[37.48325,126.79488],[37.481,126.79545],[37.4716,126.79547],[37.47086,126.79574],[37.45983,126.80238],[37.45473,126.80496],[37.44983,126.81108],[37.44832,126.81205],[37.44766,126.81216],[37.44666,126.81197],[37.44369,126.81056],[37.4382,126.8087],[37.43539,126.80732],[37.42971,126.81304],[37.42453,126.81451],[37.4222,126.81572],[37.4129,126.81975],[37.41144,126.821],[37.40917,126.82373],[37.4055,126.82657],[37.40481,126.82781],[37.40482,126.82903],[37.40568,126.8326],[37.40453,126.83723],[37.40537,126.84263],[37.40534,126.84355],[37.4049,126.84489],[37.40348,126.84644],[37.4029,126.84763],[37.4024,126.85211],[37.40169,126.85336],[37.39724,126.85636],[37.39502,126.85674],[37.39406,126.85714],[37.39127,126.8592],[37.38844,126.86167],[37.38693,126.86047],[37.38578,126.86007],[37.38415,126.85985],[37.38329,126.85945],[37.38294,126.85914],[37.38281,126.85825],[37.38324,126.85781],[37.38359,126.85821],[37.38316,126.85935],[37.38329,126.85945],[37.38415,126.85985],[37.38578,126.86007],[37.38693,126.86047],[37.38844,126.86167],[37.38937,126.86284],[37.39084,126.86571],[37.39145,126.86626],[37.39426,126.86753],[37.3958,126.86761],[37.39617,126.86782],[37.39637,126.86856],[37.39645,126.87186],[37.39593,126.87275],[37.39555,126.87279],[37.39521,126.87246],[37.39522,126.87167],[37.39592,126.87144],[37.39955,126.87272],[37.40114,126.87391],[37.40256,126.87602],[37.40685,126.88554],[37.40789,126.88702],[37.40884,126.88794],[37.41915,126.89378],[37.42107,126.89441],[37.43013,126.89642],[37.43154,126.89701],[37.43534,126.89935],[37.43794,126.90059],[37.43832,126.90184],[37.43793,126.90748],[37.43803,126.90867],[37.43866,126.91126],[37.43933,126.91262],[37.45598,126.93533],[37.45966,126.93936],[37.46748,126.94636],[37.46875,126.94777],[37.47005,126.94995],[37.47097,126.95269],[37.47114,126.95606],[37.47093,126.95762],[37.47051,126.95924],[37.46834,126.96366],[37.46762,126.9656],[37.46713,126.96918],[37.4673,126.97093],[37.46968,126.98312],[37.46949,126.98451],[37.46775,126.98673],[37.46612,126.98781],[37.46443,126.98816],[37.46035,126.98735],[37.45916,126.98767],[37.4566,126.98956],[37.45419,126.99063],[37.45189,126.9925],[37.44859,126.99424],[37.44672,126.99542],[37.44661,126.99568],[37.4477,126.99663],[37.44895,126.99866],[37.45191,127.00115],[37.45192,127.00165],[37.45153,127.00238],[37.45236,127.00177],[37.45322,127.00435],[37.45448,127.00619],[37.45541,127.00892],[37.4571,127.0118],[37.45769,127.01635],[37.45913,127.01829],[37.45988,127.01972],[37.46049,127.01998],[37.46079,127.02044],[37.46272,127.01919],[37.4756,127.01279],[37.47678,127.01264],[37.48067,127.01309],[37.49277,127.00727],[37.49301,127.00793],[37.49207,127.00841],[37.49356,127.01328],[37.4933,127.01376],[37.49373,127.01408],[37.49787,127.02753],[37.48468,127.03386],[37.48457,127.03418],[37.4855,127.03367],[37.48582,127.03443],[37.48465,127.03494],[37.48402,127.03574],[37.4836,127.03512],[37.48513,127.03385],[37.49805,127.02768],[37.49798,127.02747],[37.49789,127.02761]]],"startCoord":[37.52905,126.6188],"endCoord":[37.49789,127.02761],"waypoints":["청라BRT통합차고지","가정역","작전역","갈산역","굴포천역","삼산체육관역","상동역","부천법원","시흥하늘휴게소","선바위역","서초역","교대역","양재역","강남역"]},{"id":36,"company":"선진여객","route":"7701","licensed":6,"spare":0,"authorized":6,"distance_km":26.1,"duration_min":119,"daily_trips":54,"trips_per_bus":9,"daily_km_per_bus":235,"daily_hr_per_bus":17.9,"stops":73,"origin":"유승아파트(삼성홈타운아파트)","dest":"계양역","district":"계양구","min_interval":17,"max_interval":23,"origin_first":"05:00","origin_last":"23:00","dest_first":"05:40","dest_last":"23:40","busType":"지선","source":"osrm","chains":[[[37.52529,126.7042],[37.52534,126.71076],[37.52787,126.71105],[37.52788,126.71201],[37.52863,126.71179],[37.52874,126.71265],[37.52857,126.71266],[37.52851,126.71244],[37.52874,126.71265],[37.52863,126.71179],[37.53023,126.71125],[37.53028,126.72253],[37.53758,126.72259],[37.53732,126.72613],[37.53673,126.72606],[37.53668,126.72801],[37.53728,126.72803],[37.53827,126.73265],[37.53784,126.7389],[37.5369,126.7388],[37.53695,126.73797],[37.5369,126.7388],[37.54261,126.73938],[37.54288,126.73933],[37.54322,126.73823],[37.54384,126.73792],[37.54424,126.73799],[37.54851,126.74147],[37.54997,126.74219],[37.55099,126.74352],[37.55245,126.74401],[37.55288,126.74443],[37.55345,126.74369],[37.55385,126.74402],[37.55539,126.74424],[37.55594,126.74345],[37.5563,126.74385],[37.55563,126.74555],[37.55928,126.74574],[37.56193,126.74316],[37.56273,126.74263],[37.56658,126.74223],[37.56786,126.74169],[37.57079,126.73974],[37.5708,126.73692],[37.57104,126.73616]]],"startCoord":[37.52529,126.7042],"endCoord":[37.57104,126.73616],"waypoints":["유승아파트효성","효성고","작전역","계산공고","계양구청","임학역","어린이과학관","귤현차량사업소","계양역"]},{"id":37,"company":"성산여객","route":"1111","licensed":2,"spare":0,"authorized":2,"distance_km":13.02,"duration_min":63,"daily_trips":34,"trips_per_bus":17,"daily_km_per_bus":221,"daily_hr_per_bus":17.9,"stops":29,"origin":"항동7가버스차고지(삼거리)","dest":"인하대병원입구","district":"제물포구","min_interval":25,"max_interval":38,"origin_first":"05:00","origin_last":"23:20","dest_first":"","dest_last":"","busType":"지선","source":"osrm","chains":[[[37.4505,126.605],[37.45106,126.6036],[37.45647,126.60698],[37.45939,126.6111],[37.45537,126.62183],[37.45489,126.62264],[37.45486,126.62349],[37.45356,126.62733],[37.45829,126.6305],[37.45884,126.62789],[37.45962,126.62582],[37.46166,126.62711],[37.466,126.61597],[37.46652,126.61635],[37.46359,126.62382],[37.46682,126.62575],[37.46708,126.62557],[37.46835,126.62233],[37.46934,126.62308],[37.46624,126.62789],[37.46441,126.63601],[37.46139,126.63799],[37.46046,126.63814],[37.45722,126.63559],[37.45819,126.63102],[37.45853,126.6307],[37.45878,126.63079]]],"startCoord":[37.4505,126.605],"endCoord":[37.45878,126.63079],"waypoints":["항동7가버스차고지","연안여객터미널","인천출입국청","숭의역","인하대병원"]},{"id":38,"company":"성산여객","route":"521","licensed":9,"spare":1,"authorized":9,"distance_km":18.66,"duration_min":100,"daily_trips":100,"trips_per_bus":11.1,"daily_km_per_bus":224,"daily_hr_per_bus":18.5,"stops":50,"origin":"옥련중학교","dest":"동인천","district":"연수구","min_interval":9,"max_interval":13,"origin_first":"05:00","origin_last":"23:40","dest_first":"05:35","dest_last":"00:15","busType":"지선","source":"osrm","chains":[[[37.4235,126.6459],[37.42375,126.6459],[37.42375,126.64643],[37.4222,126.64652],[37.4227,126.65074],[37.42272,126.65331],[37.42463,126.65577],[37.42782,126.65745],[37.4273,126.66011],[37.42757,126.6602],[37.42931,126.65658],[37.42771,126.66006],[37.4273,126.66011],[37.42855,126.65386],[37.43107,126.6463],[37.43357,126.64606],[37.43646,126.64734],[37.43729,126.64862],[37.43871,126.6494],[37.43995,126.64966],[37.44098,126.6493],[37.44504,126.65045],[37.44611,126.65045],[37.44905,126.64978],[37.45274,126.64788],[37.45636,126.64998],[37.4575,126.64677],[37.45992,126.64141],[37.46084,126.63843],[37.46139,126.63799],[37.46046,126.63814],[37.46084,126.63843],[37.46403,126.63616],[37.46625,126.63512],[37.46903,126.63025],[37.47015,126.62752],[37.47169,126.62861],[37.47086,126.62797],[37.4709,126.62596],[37.47014,126.62546],[37.4703,126.62773],[37.47326,126.62962],[37.47509,126.63118],[37.47697,126.63058],[37.47831,126.63151],[37.4764,126.63355],[37.47591,126.63262],[37.4755,126.63308]]],"startCoord":[37.4235,126.6459],"endCoord":[37.4755,126.63308],"waypoints":["옥련중학교","송도역","숭의역","신포시장","동인천역"]},{"id":39,"company":"성산여객","route":"551","licensed":8,"spare":1,"authorized":8,"distance_km":15.95,"duration_min":95,"daily_trips":93,"trips_per_bus":11.6,"daily_km_per_bus":191,"daily_hr_per_bus":18.4,"stops":45,"origin":"청천농장(종점)","dest":"부평역","district":"부평구","min_interval":10,"max_interval":15,"origin_first":"04:59","origin_last":"23:35","dest_first":"05:27","dest_last":"00:10","busType":"지선","source":"osm","chains":[[[37.50401,126.70869],[37.50323,126.72161],[37.49136,126.72323],[37.4913,126.72552]],[[37.5075,126.72055],[37.50865,126.70354],[37.51301,126.70391],[37.51335,126.70097],[37.51437,126.69906],[37.5143,126.69413],[37.51501,126.692],[37.51649,126.69067],[37.5177,126.68979],[37.51791,126.69037],[37.51962,126.69074],[37.52037,126.69115],[37.52168,126.69248],[37.52214,126.69323]],[[37.50401,126.70869],[37.51721,126.71]]],"startCoord":[37.50401,126.70869],"endCoord":[37.51721,126.71],"waypoints":["청천농장(종점)","부평역"]},{"id":40,"company":"성산여객","route":"586","licensed":8,"spare":1,"authorized":8,"distance_km":15.89,"duration_min":83,"daily_trips":108,"trips_per_bus":13.5,"daily_km_per_bus":222,"daily_hr_per_bus":18.7,"stops":44,"origin":"청천동차고지","dest":"부평역(12번출구)","district":"부평구","min_interval":8,"max_interval":13,"origin_first":"05:00","origin_last":"23:46","dest_first":"05:25","dest_last":"00:18","busType":"지선","source":"osm","chains":[[[37.5075,126.72055],[37.50865,126.70354],[37.51754,126.70433]],[[37.49129,126.72564],[37.49108,126.72897],[37.49148,126.7292],[37.49861,126.72226],[37.50571,126.72128],[37.5075,126.72055]],[[37.52521,126.69552],[37.5278,126.70248],[37.52781,126.70531],[37.51754,126.70433]]],"startCoord":[37.5075,126.72055],"endCoord":[37.51754,126.70433],"waypoints":["청천동차고지","부평역(12번출구)"]},{"id":41,"company":"성산여객","route":"588","licensed":13,"spare":0,"authorized":13,"distance_km":28.17,"duration_min":159,"daily_trips":88,"trips_per_bus":6.8,"daily_km_per_bus":197,"daily_hr_per_bus":17.9,"stops":83,"origin":"청천동차고지","dest":"서운일반산업단지(맞은편)","district":"부평구","min_interval":10,"max_interval":14,"origin_first":"05:00","origin_last":"23:00","dest_first":"05:48","dest_last":"23:50","busType":"지선","source":"osm","chains":[[[37.53799,126.73677],[37.53775,126.74025],[37.5379,126.74161],[37.53367,126.74117],[37.53384,126.73847]],[[37.5304,126.73847],[37.53051,126.74203],[37.53036,126.7424],[37.53006,126.74262],[37.52961,126.74252],[37.52749,126.74164],[37.52733,126.74346],[37.52734,126.74364],[37.53053,126.74395],[37.53093,126.75187]],[[37.52521,126.69552],[37.5278,126.70248],[37.52787,126.71105],[37.53023,126.71126],[37.53229,126.71058],[37.53221,126.71199],[37.5324,126.71438]],[[37.53028,126.72253],[37.52748,126.72252],[37.52546,126.72228],[37.52534,126.71076]],[[37.53056,126.73272],[37.53057,126.72834],[37.5306,126.72811],[37.53097,126.72787],[37.53728,126.72803],[37.54329,126.72846],[37.54304,126.73393]],[[37.53027,126.7328],[37.53024,126.72885],[37.52995,126.72654]]],"startCoord":[37.53799,126.73677],"endCoord":[37.52995,126.72654],"waypoints":["청천동차고지","서운일반산업단지(맞은편)"]},{"id":42,"company":"성산여객","route":"N80","licensed":2,"spare":0,"authorized":2,"distance_km":23.36,"duration_min":90,"daily_trips":2,"trips_per_bus":1,"daily_km_per_bus":23,"daily_hr_per_bus":1.5,"stops":63,"origin":"가정(루원시티)역","dest":"검암역(원당방면)","district":"서해구","min_interval":30,"max_interval":30,"origin_first":"23:25","origin_last":"23:55","dest_first":"00:10","dest_last":"00:40","busType":"심야","source":"osrm","chains":[[[37.52491,126.6754],[37.52516,126.66897],[37.52581,126.66271],[37.53002,126.66276],[37.53002,126.65647],[37.53619,126.65645],[37.53607,126.6446],[37.53906,126.64458],[37.53897,126.64604],[37.53829,126.64808],[37.53822,126.64968],[37.5368,126.64964],[37.53662,126.64971],[37.5367,126.64992],[37.54554,126.65028],[37.55276,126.65023],[37.55231,126.66175],[37.55242,126.66388],[37.55431,126.66405],[37.55413,126.66448],[37.55319,126.66523],[37.55396,126.66741],[37.5539,126.67066],[37.55505,126.67302],[37.55931,126.67314],[37.55934,126.67169],[37.5569,126.67132],[37.55729,126.6674],[37.5581,126.66462],[37.56138,126.66431],[37.56327,126.66509],[37.5646,126.66454],[37.5659,126.66445],[37.56818,126.66458],[37.5689,126.66541],[37.56979,126.67363]]],"startCoord":[37.52491,126.6754],"endCoord":[37.56979,126.67363],"waypoints":["가정역","청라1동행정복지센터","청라중학교","경서지구","태평아파트","검암역"]},{"id":43,"company":"인천스마트","route":"20","licensed":13,"spare":0,"authorized":13,"distance_km":35.85,"duration_min":167,"daily_trips":80,"trips_per_bus":6.2,"daily_km_per_bus":251,"daily_hr_per_bus":17.1,"stops":103,"origin":"소래포구역종점","dest":"문화교회","district":"남동구","min_interval":11,"max_interval":15,"origin_first":"05:30","origin_last":"22:40","dest_first":"05:30","dest_last":"22:40","busType":"간선","source":"osrm","chains":[[[37.40076,126.73338],[37.40113,126.73253],[37.40176,126.73316],[37.40352,126.73155],[37.40173,126.72759],[37.39983,126.71704],[37.39965,126.71708],[37.40091,126.72444],[37.40287,126.7239],[37.40435,126.72395],[37.40798,126.72294],[37.40923,126.72331],[37.41141,126.72478],[37.41436,126.72555],[37.42056,126.72046],[37.42198,126.71964],[37.42211,126.71657],[37.42724,126.71808],[37.43122,126.71856],[37.43126,126.71806],[37.432,126.7171],[37.43205,126.71585],[37.43288,126.71588],[37.43309,126.71591],[37.43314,126.71633],[37.43283,126.71733],[37.43261,126.71756],[37.43231,126.71711],[37.432,126.7171],[37.43126,126.71806],[37.43122,126.71856],[37.4348,126.71847],[37.43884,126.71775],[37.44023,126.71773],[37.44346,126.71811],[37.44429,126.71843],[37.44445,126.71877],[37.44523,126.71888],[37.44574,126.71952],[37.44619,126.71954],[37.44719,126.7202],[37.44823,126.72012],[37.44831,126.71863],[37.45467,126.71925],[37.45463,126.72001],[37.45583,126.72012],[37.45589,126.71934],[37.46107,126.72016],[37.46725,126.7078],[37.46254,126.70818],[37.46255,126.70832],[37.46717,126.70805],[37.46787,126.70318],[37.47034,126.70319],[37.47101,126.70345],[37.47229,126.70317],[37.47543,126.70334],[37.47507,126.70594],[37.47455,126.70585],[37.47406,126.70675],[37.47479,126.70818],[37.47454,126.70924],[37.47927,126.71079],[37.47959,126.71033],[37.48117,126.70955],[37.48426,126.70903],[37.48219,126.70638],[37.48176,126.70611],[37.48247,126.70668],[37.48412,126.70874],[37.48882,126.71605],[37.48923,126.71731],[37.49063,126.71641],[37.49904,126.71619],[37.49871,126.70827],[37.50258,126.70858],[37.5026,126.70719]]],"startCoord":[37.40076,126.73338],"endCoord":[37.5026,126.70719],"waypoints":["소래포구역","인천논현역","남촌농산물도매시장","구월아시아드선수촌","모래내시장","간석사거리","인천가족공원","백운역","산곡문화교회"]},{"id":44,"company":"인천스마트","route":"21","licensed":12,"spare":2,"authorized":12,"distance_km":40.55,"duration_min":192,"daily_trips":64,"trips_per_bus":5.3,"daily_km_per_bus":243,"daily_hr_per_bus":17.1,"stops":102,"origin":"서창공영차고지","dest":"만석비치타운","district":"남동구","min_interval":15,"max_interval":17,"origin_first":"05:30","origin_last":"22:40","dest_first":"05:30","dest_last":"22:40","busType":"간선","source":"osrm","chains":[[[37.42887,126.75712],[37.42677,126.75728],[37.42628,126.75776],[37.42419,126.75552],[37.42285,126.75294],[37.42239,126.75151],[37.42587,126.74874],[37.42672,126.74822],[37.4279,126.74788],[37.42795,126.74852],[37.42827,126.74881],[37.42779,126.74911],[37.4273,126.74873],[37.42774,126.74991],[37.42767,126.75041],[37.42818,126.75046],[37.42837,126.74999],[37.4288,126.74995],[37.42903,126.75078],[37.42984,126.75028],[37.43015,126.74965],[37.43024,126.74877],[37.43001,126.74729],[37.43376,126.7468],[37.43491,126.74604],[37.43572,126.74465],[37.43598,126.74333],[37.43608,126.73223],[37.43958,126.73217],[37.43957,126.72438],[37.43882,126.71081],[37.43895,126.69961],[37.44076,126.69986],[37.44098,126.70009],[37.44098,126.70057],[37.44181,126.70084],[37.44195,126.7004],[37.44154,126.70032],[37.44155,126.69998],[37.44355,126.70027],[37.44483,126.69594],[37.44789,126.6918],[37.44821,126.69103],[37.44829,126.68998],[37.45791,126.68942],[37.45872,126.67619],[37.46386,126.66932],[37.46617,126.66178],[37.46633,126.66065],[37.46624,126.64748],[37.46767,126.64394],[37.47144,126.63674],[37.47275,126.63526],[37.47332,126.63697],[37.47346,126.63685],[37.47679,126.63323],[37.4764,126.63355],[37.47591,126.63262],[37.47547,126.63313],[37.47595,126.63415],[37.48048,126.62885],[37.48385,126.62621],[37.48313,126.62471],[37.48454,126.62369]]],"startCoord":[37.42887,126.75712],"endCoord":[37.48454,126.62369],"waypoints":["서창공영차고지","서창2지구","인천터미널","제물포역","동인천역","만석비치타운"]},{"id":45,"company":"인천스마트","route":"27","licensed":13,"spare":1,"authorized":13,"distance_km":55.3,"duration_min":242,"daily_trips":55,"trips_per_bus":4.2,"daily_km_per_bus":277,"daily_hr_per_bus":17.1,"stops":155,"origin":"항동7가버스차고지","dest":"월곶어울림센터","district":"제물포구","min_interval":16,"max_interval":21,"origin_first":"05:25","origin_last":"22:30","dest_first":"05:25","dest_last":"22:30","busType":"간선","source":"osrm","chains":[[[37.4505,126.605],[37.45239,126.60027],[37.454,126.60029],[37.45724,126.60528],[37.45647,126.60698],[37.45925,126.6108],[37.45939,126.61142],[37.45537,126.62183],[37.45489,126.62264],[37.45486,126.62349],[37.45356,126.62733],[37.45126,126.63127],[37.44874,126.63489],[37.45048,126.63669],[37.45498,126.64006],[37.45284,126.64474],[37.4519,126.64821],[37.45081,126.64868],[37.44965,126.64955],[37.44922,126.64971],[37.44854,126.64947],[37.44859,126.64987],[37.44905,126.64978],[37.4519,126.64821],[37.45223,126.65288],[37.45143,126.65586],[37.45201,126.65613],[37.45186,126.65675],[37.45173,126.65723],[37.45114,126.65697],[37.44915,126.66429],[37.44796,126.68233],[37.44821,126.69103],[37.44776,126.692],[37.44483,126.69594],[37.44355,126.70027],[37.44076,126.69986],[37.44098,126.70009],[37.44098,126.70057],[37.44181,126.70084],[37.44195,126.7004],[37.44154,126.70032],[37.44155,126.69998],[37.4501,126.70113],[37.44814,126.73608],[37.44808,126.74033],[37.4484,126.73383],[37.44485,126.73214],[37.4325,126.7323],[37.43152,126.73262],[37.42928,126.73408],[37.4267,126.73471],[37.42127,126.73189],[37.41958,126.73001],[37.42003,126.72946],[37.42018,126.72851],[37.41947,126.72764],[37.41922,126.72796],[37.41745,126.72659],[37.41687,126.7276],[37.41303,126.72583],[37.40923,126.72331],[37.4083,126.72297],[37.40745,126.723],[37.40435,126.72395],[37.40287,126.7239],[37.40113,126.72438],[37.39983,126.71704],[37.39965,126.71708],[37.40144,126.72739],[37.40352,126.73155],[37.40176,126.73316],[37.40113,126.73253],[37.40008,126.73405],[37.40031,126.73413],[37.40113,126.73253],[37.40176,126.73316],[37.40385,126.73807],[37.40416,126.73983],[37.40064,126.74051],[37.39582,126.74257],[37.39135,126.74627],[37.38976,126.74352],[37.38747,126.74198],[37.38636,126.74485],[37.38225,126.74217],[37.37972,126.74004],[37.37744,126.73927],[37.37733,126.73868],[37.37837,126.7328],[37.37863,126.73198],[37.37911,126.73167],[37.37969,126.73194],[37.38,126.73252],[37.38052,126.73547],[37.38138,126.73862],[37.38523,126.74659],[37.38691,126.75125],[37.3877,126.75515],[37.38753,126.75584],[37.38703,126.75594],[37.38675,126.75539],[37.38695,126.75474],[37.38889,126.75111],[37.39167,126.74717]]],"startCoord":[37.4505,126.605],"endCoord":[37.39167,126.74717],"waypoints":["항동7가버스차고지","연안부두","옹진군청","인하대역","인하대후문","인천터미널","남동구청역","도림동","인천논현역","소래포구역","월곶포구","월곶어울림센터"]},{"id":46,"company":"인천스마트","route":"38","licensed":12,"spare":1,"authorized":12,"distance_km":56.74,"duration_min":256,"daily_trips":47,"trips_per_bus":3.9,"daily_km_per_bus":227,"daily_hr_per_bus":16.7,"stops":140,"origin":"서창공영차고지입구","dest":"시티오씨엘1단지.3단지","district":"남동구","min_interval":18,"max_interval":25,"origin_first":"05:30","origin_last":"22:30","dest_first":"05:30","dest_last":"22:30","busType":"간선","source":"osrm","chains":[[[37.42887,126.75712],[37.42846,126.75728],[37.42859,126.75933],[37.43037,126.75989],[37.43328,126.75934],[37.43433,126.75976],[37.4375,126.76168],[37.43797,126.76175],[37.43807,126.76085],[37.43823,126.76129],[37.43924,126.76138],[37.44186,126.76249],[37.44433,126.76282],[37.44186,126.76249],[37.43924,126.76138],[37.43823,126.76129],[37.43807,126.76085],[37.43797,126.76175],[37.4375,126.76168],[37.43433,126.75976],[37.43328,126.75934],[37.43037,126.75989],[37.42846,126.75933],[37.42751,126.75983],[37.4266,126.75815],[37.42419,126.75552],[37.42224,126.75141],[37.42187,126.74991],[37.42185,126.74751],[37.42068,126.74505],[37.4206,126.74331],[37.42127,126.73189],[37.41958,126.73001],[37.42003,126.72946],[37.42018,126.72851],[37.41947,126.72764],[37.41922,126.72796],[37.41745,126.72659],[37.41687,126.7276],[37.41303,126.72583],[37.40858,126.72303],[37.40779,126.72293],[37.40567,126.72354],[37.40649,126.72767],[37.4069,126.7287],[37.40176,126.73316],[37.40113,126.73253],[37.40012,126.73413],[37.40031,126.73413],[37.40113,126.73253],[37.40176,126.73316],[37.40352,126.73155],[37.40173,126.72759],[37.39983,126.71704],[37.39965,126.71708],[37.40091,126.72444],[37.40287,126.7239],[37.40435,126.72395],[37.40798,126.72294],[37.40923,126.72331],[37.41141,126.72478],[37.41436,126.72555],[37.42056,126.72046],[37.42198,126.71964],[37.42211,126.71657],[37.42724,126.71808],[37.43122,126.71856],[37.43126,126.71806],[37.432,126.7171],[37.43231,126.71711],[37.43261,126.71756],[37.43283,126.71733],[37.43314,126.71633],[37.43309,126.71591],[37.43205,126.71585],[37.43203,126.71438],[37.43099,126.71274],[37.43149,126.71211],[37.43161,126.70873],[37.43181,126.70842],[37.43887,126.70627],[37.43895,126.69961],[37.44076,126.69986],[37.44098,126.70009],[37.44098,126.70057],[37.44181,126.70084],[37.44195,126.7004],[37.44154,126.70032],[37.44155,126.69998],[37.44355,126.70027],[37.44483,126.69594],[37.44789,126.6918],[37.44821,126.69103],[37.44829,126.68998],[37.45791,126.68942],[37.45848,126.6801],[37.46407,126.68036],[37.46425,126.67961],[37.46462,126.67968],[37.4646,126.6802],[37.46407,126.68036],[37.45976,126.68014],[37.45977,126.68085],[37.45844,126.6808],[37.45897,126.6723],[37.45446,126.66928],[37.45229,126.66754],[37.45619,126.65504],[37.45649,126.65294],[37.45636,126.64998],[37.45274,126.64788],[37.45081,126.64868],[37.44965,126.64955],[37.44922,126.64971],[37.44854,126.64947],[37.44859,126.64987],[37.44637,126.6504],[37.44504,126.65045],[37.44285,126.64991],[37.4424,126.64671],[37.44178,126.64583]]],"startCoord":[37.42887,126.75712],"endCoord":[37.44178,126.64583],"waypoints":["서창공영차고지","운연역","도림동","소래포구역","인천논현역","남촌농산물도매시장","인천터미널","석바위","주안역","시민공원역","인하대역","시티오씨엘"]},{"id":47,"company":"인천스마트","route":"5","licensed":12,"spare":0,"authorized":12,"distance_km":50.35,"duration_min":223,"daily_trips":54,"trips_per_bus":4.5,"daily_km_per_bus":252,"daily_hr_per_bus":16.7,"stops":137,"origin":"신명아파트.대우3차아파트","dest":"인하대병원","district":"미추홀구","min_interval":17,"max_interval":20,"origin_first":"05:50","origin_last":"22:50","dest_first":"05:30","dest_last":"23:00","busType":"간선","source":"osrm","chains":[[[37.43241,126.79491],[37.43322,126.7952],[37.4336,126.79303],[37.43416,126.79283],[37.43574,126.7913],[37.43744,126.79095],[37.43896,126.78992],[37.43922,126.78839],[37.44152,126.7827],[37.44031,126.78548],[37.44013,126.78537],[37.44144,126.78165],[37.44165,126.78173],[37.44152,126.7827],[37.44257,126.77761],[37.44347,126.77532],[37.44341,126.77386],[37.44249,126.77186],[37.44243,126.77103],[37.44314,126.76899],[37.44327,126.76575],[37.44451,126.76323],[37.44163,126.76284],[37.43966,126.76203],[37.43844,126.76179],[37.43828,126.7615],[37.43823,126.76129],[37.43897,126.76132],[37.44202,126.76254],[37.4428,126.76249],[37.44433,126.76282],[37.4428,126.76249],[37.44202,126.76254],[37.43924,126.76138],[37.43823,126.76129],[37.43807,126.76085],[37.43842,126.7582],[37.43797,126.75449],[37.43838,126.75053],[37.43651,126.7525],[37.43576,126.7513],[37.43501,126.75169],[37.43137,126.75145],[37.43067,126.75192],[37.42987,126.75024],[37.42903,126.75078],[37.4288,126.74995],[37.42837,126.74999],[37.42818,126.75046],[37.42767,126.75041],[37.42774,126.74991],[37.4273,126.74873],[37.42779,126.74911],[37.42827,126.74881],[37.42795,126.74852],[37.4279,126.74788],[37.42623,126.74851],[37.42252,126.75125],[37.42212,126.751],[37.42182,126.74933],[37.42185,126.74751],[37.42156,126.74659],[37.42091,126.74583],[37.42064,126.74427],[37.42127,126.73189],[37.41958,126.73001],[37.42014,126.72907],[37.41922,126.72796],[37.41947,126.72764],[37.42018,126.72851],[37.42016,126.72902],[37.42131,126.72911],[37.42127,126.73189],[37.42211,126.71657],[37.42724,126.71808],[37.43122,126.71856],[37.43126,126.71806],[37.432,126.7171],[37.43205,126.71585],[37.43309,126.71591],[37.43283,126.71733],[37.43261,126.71756],[37.43231,126.71711],[37.432,126.7171],[37.43126,126.71806],[37.43122,126.71856],[37.4348,126.71847],[37.43884,126.71775],[37.44258,126.71795],[37.44429,126.71843],[37.44445,126.71877],[37.44523,126.71888],[37.44574,126.71952],[37.44619,126.71954],[37.44719,126.7202],[37.44823,126.72012],[37.44831,126.71863],[37.44919,126.71873],[37.4501,126.70113],[37.44076,126.69986],[37.44098,126.70009],[37.44098,126.70057],[37.44181,126.70084],[37.44195,126.7004],[37.44154,126.70032],[37.44155,126.69998],[37.43895,126.69961],[37.43895,126.69817],[37.43583,126.69846],[37.43417,126.69787],[37.4338,126.69679],[37.43361,126.69431],[37.43368,126.69018],[37.43434,126.68924],[37.43534,126.68906],[37.43629,126.68976],[37.43651,126.69077],[37.43852,126.69065],[37.43859,126.68185],[37.43953,126.67823],[37.43969,126.67227],[37.44038,126.67067],[37.44326,126.67035],[37.44322,126.66996],[37.44361,126.66963],[37.44356,126.66853],[37.44359,126.66889],[37.44301,126.66862],[37.44239,126.66929],[37.44206,126.66641],[37.44859,126.64987],[37.44922,126.64971],[37.44854,126.64947],[37.44859,126.64987],[37.44905,126.64978],[37.4519,126.64821],[37.45284,126.64474],[37.45379,126.64262],[37.44982,126.63978],[37.4511,126.63715],[37.45526,126.64027],[37.45757,126.64238],[37.45562,126.64405],[37.45379,126.64262],[37.45697,126.63564],[37.45713,126.63576],[37.45722,126.63559],[37.45819,126.63102],[37.45853,126.6307],[37.45878,126.63079]]],"startCoord":[37.43241,126.79491],"endCoord":[37.45878,126.63079],"waypoints":["시흥신명아파트","신천역","운연역","서창2지구","도림동","남촌농산물도매시장","구월아시아드선수촌","인천터미널","문학경기장","학익고","인하대역","옹진군청","토지금고시장","인하대병원"]},{"id":48,"company":"인천스마트","route":"5-1","licensed":7,"spare":0,"authorized":7,"distance_km":19.55,"duration_min":111,"daily_trips":69,"trips_per_bus":9.9,"daily_km_per_bus":196,"daily_hr_per_bus":18.2,"stops":63,"origin":"용현2동행정복지센터","dest":"주안역환승정류장","district":"미추홀구","min_interval":13,"max_interval":19,"origin_first":"05:30","origin_last":"23:20","dest_first":"05:30","dest_last":"00:00","busType":"간선","source":"osrm","chains":[[[37.45657,126.64555],[37.45775,126.64626],[37.45849,126.64489],[37.45757,126.64238],[37.45562,126.64405],[37.44982,126.63978],[37.4511,126.63715],[37.45498,126.64006],[37.45284,126.64474],[37.4519,126.64821],[37.45081,126.64868],[37.44965,126.64955],[37.44922,126.64971],[37.44854,126.64947],[37.44857,126.65013],[37.44296,126.66419],[37.44591,126.66648],[37.44629,126.66601],[37.44704,126.66659],[37.44669,126.66709],[37.44778,126.66785],[37.45029,126.66718],[37.45229,126.66754],[37.45446,126.66928],[37.45897,126.6723],[37.45844,126.6808],[37.45977,126.68085],[37.45976,126.68014],[37.46407,126.68036],[37.46425,126.67961],[37.46462,126.67968],[37.46462,126.68007]]],"startCoord":[37.45657,126.64555],"endCoord":[37.46462,126.68007],"waypoints":["용현2동행정복지센터","토지금고시장","옹진군청","인하대역","학익시장","시민공원역","주안역"]},{"id":49,"company":"인천제물포교통","route":"30","licensed":33,"spare":2,"authorized":33,"distance_km":74.99,"duration_min":289,"daily_trips":122,"trips_per_bus":3.7,"daily_km_per_bus":300,"daily_hr_per_bus":17.8,"stops":164,"origin":"왕길동(기점)","dest":"송내역남부","district":"제물포구","min_interval":8,"max_interval":10,"origin_first":"04:40","origin_last":"22:30","dest_first":"05:00","dest_last":"00:00","busType":"간선","source":"osm","chains":[[[37.58112,126.64744],[37.58232,126.64867],[37.58285,126.64983],[37.58306,126.65087],[37.58291,126.6577],[37.58321,126.66201],[37.58732,126.66098],[37.58812,126.66048],[37.58879,126.65961],[37.58973,126.65706],[37.59044,126.65631],[37.59123,126.65571],[37.5915,126.65571],[37.5919,126.65607],[37.59203,126.65649],[37.59415,126.66602],[37.59363,126.67262],[37.59369,126.6767],[37.59383,126.6797],[37.59465,126.68707],[37.59409,126.69139],[37.59322,126.70175],[37.59189,126.70521],[37.59162,126.70761],[37.59239,126.71414],[37.5954,126.72082],[37.59561,126.72188],[37.59526,126.72246],[37.59218,126.72527],[37.59155,126.7256],[37.59062,126.72554],[37.58782,126.72416],[37.58711,126.72408],[37.58033,126.7279],[37.57964,126.72936],[37.57996,126.73078],[37.57934,126.73308],[37.57946,126.73433],[37.57693,126.73583],[37.57553,126.73225],[37.57563,126.73081],[37.57538,126.73014],[37.57508,126.72993],[37.57102,126.72976],[37.57029,126.72932],[37.57123,126.73092],[37.57135,126.73191],[37.57098,126.73623],[37.57064,126.73652],[37.57079,126.73929],[37.57034,126.74003],[37.56936,126.74023],[37.56727,126.74181]],[[37.56658,126.74223],[37.56273,126.74263],[37.56193,126.74316],[37.55993,126.74504],[37.55863,126.74566],[37.55761,126.74576],[37.55362,126.74509],[37.55245,126.74401],[37.55084,126.74343],[37.54997,126.74218],[37.54919,126.7418]],[[37.47881,126.71062],[37.48318,126.70855],[37.4866,126.7077],[37.48905,126.7095],[37.49008,126.71058],[37.49092,126.71226],[37.49133,126.72261]],[[37.49192,126.72316],[37.50571,126.72128],[37.5075,126.72055],[37.51064,126.7207],[37.51649,126.72148],[37.52798,126.72247],[37.53712,126.72248],[37.54361,126.7227],[37.54299,126.73696]],[[37.49192,126.72316],[37.49133,126.72261]],[[37.54299,126.73696],[37.54793,126.74102],[37.54919,126.7418]],[[37.47881,126.71062],[37.47501,126.7093],[37.47308,126.7091],[37.47091,126.70806],[37.46709,126.70782],[37.46107,126.72016],[37.45589,126.71934],[37.45489,126.73333],[37.45754,126.72943],[37.46163,126.73546],[37.46486,126.73822],[37.46447,126.73898],[37.46389,126.73897],[37.46348,126.73924],[37.46307,126.7399],[37.46289,126.7407],[37.46313,126.74364],[37.4628,126.74552],[37.4633,126.74757],[37.46354,126.75012]],[[37.46349,126.75078],[37.46181,126.75045],[37.46164,126.75013],[37.46056,126.7493],[37.45977,126.74907],[37.45983,126.7494],[37.46198,126.75089],[37.46422,126.75373],[37.46487,126.75414],[37.46593,126.75446],[37.4734,126.75491],[37.47452,126.75442],[37.4772,126.75182],[37.47874,126.7513],[37.47993,126.75142],[37.48315,126.75321],[37.48686,126.75357]]],"startCoord":[37.58112,126.64744],"endCoord":[37.48686,126.75357],"waypoints":["왕길동(기점)","송내역남부"]},{"id":50,"company":"인천제물포교통","route":"78","licensed":8,"spare":1,"authorized":8,"distance_km":48.29,"duration_min":179,"daily_trips":47,"trips_per_bus":5.9,"daily_km_per_bus":290,"daily_hr_per_bus":17.5,"stops":83,"origin":"마전지구버스차고지","dest":"송정역","district":"제물포구","min_interval":19,"max_interval":26,"origin_first":"05:00","origin_last":"22:50","dest_first":"06:10","dest_last":"00:00","busType":"간선","source":"osrm","chains":[[[37.6008,126.66348],[37.60103,126.66339],[37.60095,126.66265],[37.60012,126.6619],[37.6021,126.65771],[37.60135,126.6557],[37.60169,126.6555],[37.60207,126.65649],[37.60239,126.65539],[37.60284,126.65554],[37.6021,126.65771],[37.59933,126.66324],[37.59834,126.66623],[37.59725,126.66765],[37.59684,126.66729],[37.59417,126.66702],[37.59367,126.67318],[37.59323,126.6738],[37.59233,126.67339],[37.59234,126.67355],[37.59365,126.67393],[37.59383,126.6797],[37.59465,126.68707],[37.59322,126.70175],[37.59189,126.70521],[37.59162,126.70762],[37.59239,126.71414],[37.59281,126.7151],[37.59332,126.71473],[37.59455,126.71725],[37.59399,126.7177],[37.59585,126.72189],[37.59289,126.7246],[37.59296,126.72479],[37.59472,126.72714],[37.59878,126.73357],[37.60915,126.74076],[37.60606,126.74837],[37.6051,126.75395],[37.60475,126.75823],[37.60397,126.76198],[37.60346,126.76628],[37.60225,126.76926],[37.6002,126.77119],[37.59902,126.77284],[37.58375,126.79789],[37.58289,126.79833],[37.58073,126.7985],[37.57902,126.7997],[37.57819,126.79735],[37.57843,126.79855],[37.57902,126.7997],[37.5742,126.80289],[37.56237,126.80676],[37.56196,126.80626],[37.56258,126.8002],[37.56244,126.79958],[37.56117,126.8119]]],"startCoord":[37.6008,126.66348],"endCoord":[37.56117,126.8119],"waypoints":["마전지구버스차고지","검단사거리역","마전역","완정역","아라역","개화역","김포공항","송정역"]},{"id":51,"company":"인천제물포교통","route":"급행97","licensed":10,"spare":0,"authorized":10,"distance_km":51.33,"duration_min":204,"daily_trips":50,"trips_per_bus":5,"daily_km_per_bus":257,"daily_hr_per_bus":17,"stops":90,"origin":"왕길동(기점)","dest":"풍림아파트104동","district":"제물포구","min_interval":18,"max_interval":23,"origin_first":"05:00","origin_last":"22:20","dest_first":"06:20","dest_last":"23:40","busType":"급행","source":"osm","chains":[[[37.58112,126.64744],[37.58232,126.64867],[37.58285,126.64983],[37.58306,126.65087],[37.58291,126.6577],[37.58321,126.66201],[37.58732,126.66098],[37.58812,126.66048],[37.58879,126.65961],[37.58973,126.65706],[37.59044,126.65631],[37.59123,126.65571],[37.5915,126.65571],[37.5919,126.65607],[37.59203,126.65649],[37.59415,126.66602],[37.59363,126.67262],[37.59369,126.6767],[37.59383,126.6797],[37.59465,126.68707],[37.59409,126.69139],[37.59322,126.70175],[37.59189,126.70521],[37.59162,126.70761],[37.59239,126.71414],[37.5954,126.72082],[37.59562,126.72181],[37.59553,126.72221],[37.59218,126.72527],[37.59155,126.7256],[37.59062,126.72554],[37.58782,126.72416],[37.58711,126.72408],[37.58292,126.72635],[37.58033,126.7279],[37.57931,126.72881],[37.57867,126.72962],[37.57802,126.73155]],[[37.57769,126.73257],[37.57665,126.73507],[37.57553,126.73225],[37.5756,126.73053],[37.57527,126.73004],[37.57102,126.72976],[37.57029,126.72932],[37.57123,126.73092],[37.57135,126.73191],[37.57098,126.73623],[37.57064,126.73652],[37.57079,126.73929],[37.57034,126.74003],[37.56936,126.74023],[37.56727,126.74181]],[[37.56658,126.74223],[37.56273,126.74263],[37.56193,126.74316],[37.55993,126.74504],[37.55863,126.74566],[37.55761,126.74576],[37.55582,126.74558],[37.55362,126.74509],[37.55245,126.74401],[37.55084,126.74343],[37.54997,126.74218],[37.54851,126.74147],[37.53986,126.73455],[37.49759,126.73039],[37.48788,126.72938],[37.4856,126.72897],[37.48542,126.72909],[37.48489,126.73259],[37.48512,126.73536],[37.4833,126.73596],[37.48243,126.73692],[37.48218,126.73807],[37.48163,126.74552],[37.48144,126.74579],[37.48025,126.74634]],[[37.47867,126.74702],[37.47832,126.74719]],[[37.48025,126.74634],[37.47731,126.74603],[37.47759,126.74696],[37.47796,126.74721],[37.47832,126.74719]]],"startCoord":[37.58112,126.64744],"endCoord":[37.47832,126.74719],"waypoints":["왕길동(기점)","풍림아파트104동"]}];
+
+const COMPANY_COLORS = {
+  '강화교통': '#E60023',      // 선명한 빨강
+  '삼환교통': '#FF6B00',      // 선명한 주황
+  '세운교통': '#00A859',      // 선명한 초록
+  '선진여객': '#00A6C7',      // 밝은 시안(하늘)
+  '송도버스': '#0044CC',      // 진한 코발트 파랑
+  '미추홀교통': '#7B2CBF',    // 진한 보라
+  '성산여객': '#EC008C',      // 핫핑크(마젠타)
+  '인천스마트': '#7C3F00',    // 진한 갈색
+  '인천제물포교통': '#111827' // 검정(차콜)
+};
+
+const TYPE_COLORS = {
+  '간선': '#1D63DC',
+  '지선': '#16A34A',
+  '좌석': '#EA580C',
+  '광역': '#DC2626',
+  '급행': '#7C3AED',
+  '인천e음': '#65A30D',
+  '심야': '#334155'
+};
+
+const DISTRICT_COLORS = {
+  '강화군': '#E11D48',
+  '검단구': '#9333EA',
+  '서해구': '#0D9488',
+  '서구': '#0284C7',
+  '계양구': '#D97706',
+  '부평구': '#059669',
+  '제물포구': '#2563EB',
+  '미추홀구': '#DB2777',
+  '남동구': '#EA580C',
+  '연수구': '#4F46E5'
+};
+
+const REGION_VIEWS = {
+  all: { center: [37.535, 126.675], zoom: 11 },
+  ganghwa: { center: [37.685, 126.510], zoom: 11 },
+  geomdan: { center: [37.565, 126.660], zoom: 13 },
+  bupyeong: { center: [37.515, 126.730], zoom: 13 },
+  jemulpo: { center: [37.468, 126.655], zoom: 13 },
+  songdo: { center: [37.400, 126.655], zoom: 13 },
+  namdong: { center: [37.428, 126.735], zoom: 13 },
+  seoul: { center: [37.515, 126.835], zoom: 11 }
+};
+
+// State
+const state = {
+  colorMode: 'company',
+  activeCompanies: new Set(Object.keys(COMPANY_COLORS)),
+  district: 'ALL',
+  busType: 'ALL',
+  search: '',
+  checkedRoutes: new Set(), // if non-empty, only checked routes are shown
+  selectedRouteId: null,
+  showLabels: true,
+  isolateSelected: false,
+  basemap: 'google_kr'
+};
+
+// Initialize Map
+const map = L.map('map', {
+  center: [37.520, 126.680],
+  zoom: 11,
+  zoomControl: false
+});
+L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+const BASEMAPS = {
+  google_kr: L.tileLayer('https://mt{s}.google.com/vt/lyrs=m&hl=ko&x={x}&y={y}&z={z}', {
+    subdomains: ['0', '1', '2', '3'],
+    maxZoom: 20,
+    attribution: '&copy; Google Maps'
+  }),
+  osm_hot: L.tileLayer('https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap contributors'
+  }),
+  esri_light: L.layerGroup([
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 16,
+      attribution: '&copy; Esri'
+    }),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 16
+    })
+  ]),
+  esri_dark: L.layerGroup([
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 16,
+      attribution: '&copy; Esri'
+    }),
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {
+      maxZoom: 16
+    })
+  ]),
+  google_hyb: L.tileLayer('https://mt{s}.google.com/vt/lyrs=y&hl=ko&x={x}&y={y}&z={z}', {
+    subdomains: ['0', '1', '2', '3'],
+    maxZoom: 20,
+    attribution: '&copy; Google Maps'
+  })
+};
+let currentTileLayer = BASEMAPS.google_kr.addTo(map);
+
+// Layer groups
+const routesLayerGroup = L.layerGroup().addTo(map);
+const labelsLayerGroup = L.layerGroup().addTo(map);
+const highlightLayerGroup = L.layerGroup().addTo(map);
+
+const routePolylines = new Map(); // id -> { group, lines[], labelMarker }
+
+function getRouteColor(r) {
+  if (state.colorMode === 'type') return TYPE_COLORS[r.busType] || '#1D63DC';
+  if (state.colorMode === 'district') return DISTRICT_COLORS[r.district] || '#1D63DC';
+  if (r.company === '인천제물포교통' && (state.basemap === 'esri_dark' || state.basemap === 'google_hyb')) {
+    return '#F8FAFC';
+  }
+  return COMPANY_COLORS[r.company] || '#1D63DC';
+}
+
+function getLabelTextColor(bgHex) {
+  return bgHex === '#F8FAFC' ? '#0F172A' : '#FFFFFF';
+}
+
+function getMidpoint(chains) {
+  let longest = chains[0] || [];
+  for (const c of chains) {
+    if (c.length > longest.length) longest = c;
+  }
+  if (!longest.length) return [37.456, 126.705];
+  return longest[Math.floor(longest.length * 0.5)];
+}
+
+function getRouteBounds(r) {
+  const pts = [];
+  for (const c of r.chains) {
+    for (const p of c) pts.push(p);
+  }
+  return pts.length ? L.latLngBounds(pts) : null;
+}
+
+// Build initial polylines
+function buildMapLayers() {
+  routesLayerGroup.clearLayers();
+  labelsLayerGroup.clearLayers();
+  routePolylines.clear();
+
+  for (const r of ROUTES) {
+    const color = getRouteColor(r);
+    const casings = [];
+    const lines = [];
+    for (const chain of r.chains) {
+      const casing = L.polyline(chain, {
+        color: '#ffffff',
+        weight: 6.2,
+        opacity: 0.72,
+        lineJoin: 'round',
+        lineCap: 'round',
+        interactive: false
+      });
+      casings.push(casing);
+
+      const pl = L.polyline(chain, {
+        color,
+        weight: 3.8,
+        opacity: 0.9,
+        lineJoin: 'round',
+        lineCap: 'round'
+      });
+      pl.bindTooltip(
+        `<div style="font-weight:800;font-size:13px;margin-bottom:2px;">${r.route}번 <span style="font-weight:600;opacity:0.8;font-size:11px;">(${r.company} · ${r.busType})</span></div>` +
+        `<div style="font-size:11.5px;color:#e2e8f0;">${r.origin} ↔ ${r.dest}</div>` +
+        `<div style="font-size:11px;color:#94a3b8;margin-top:2px;">거리 ${r.distance_km}km · 배차 ${r.min_interval}~${r.max_interval}분 · ${r.authorized}대</div>`,
+        { sticky: true, direction: 'top', offset: [0, -8], className: 'bus-tooltip' }
+      );
+      pl.on('mouseover', () => {
+        if (state.selectedRouteId !== r.id) {
+          casings.forEach(c => { c.setStyle({ weight: 9.5, opacity: 0.95 }); c.bringToFront(); });
+          lines.forEach(l => { l.setStyle({ weight: 6.2, opacity: 1 }); l.bringToFront(); });
+        }
+      });
+      pl.on('mouseout', () => {
+        if (state.selectedRouteId !== r.id) {
+          const dim = state.selectedRouteId !== null;
+          casings.forEach(c => c.setStyle({ weight: dim ? 3.5 : 6.2, opacity: dim ? 0.18 : 0.72 }));
+          lines.forEach(l => l.setStyle({ weight: dim ? 2.2 : 3.8, opacity: dim ? 0.22 : 0.9 }));
+        }
+      });
+      pl.on('click', (e) => {
+        L.DomEvent.stopPropagation(e);
+        selectRoute(r.id, true);
+      });
+      lines.push(pl);
+    }
+
+    const mid = getMidpoint(r.chains);
+    const labelMarker = L.marker(mid, {
+      icon: L.divIcon({
+        className: 'route-pill-label',
+        html: `<div class="route-pill-inner" style="background:${color};color:${getLabelTextColor(color)}">${r.route}</div>`,
+        iconSize: [0, 0]
+      }),
+      interactive: true,
+      zIndexOffset: 200
+    });
+    labelMarker.on('click', (e) => {
+      L.DomEvent.stopPropagation(e);
+      selectRoute(r.id, true);
+    });
+
+    routePolylines.set(r.id, { casings, lines, labelMarker });
+  }
+}
+
+function getFilteredRoutes() {
+  const q = state.search.trim().toLowerCase();
+  return ROUTES.filter(r => {
+    if (!state.activeCompanies.has(r.company)) return false;
+    if (state.district !== 'ALL' && r.district !== state.district) return false;
+    if (state.busType !== 'ALL' && r.busType !== state.busType) return false;
+    if (q) {
+      const hay = `${r.route} ${r.company} ${r.district} ${r.origin} ${r.dest} ${r.busType} ${(r.waypoints||[]).join(' ')}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function getVisibleRoutes() {
+  const filtered = getFilteredRoutes();
+  if (state.isolateSelected && state.selectedRouteId !== null) {
+    return filtered.filter(r => r.id === state.selectedRouteId);
+  }
+  if (state.checkedRoutes.size > 0) {
+    return filtered.filter(r => state.checkedRoutes.has(r.id));
+  }
+  return filtered;
+}
+
+function renderMap() {
+  routesLayerGroup.clearLayers();
+  labelsLayerGroup.clearLayers();
+  highlightLayerGroup.clearLayers();
+
+  const visible = getVisibleRoutes();
+  const visibleIds = new Set(visible.map(r => r.id));
+  const hasSelection = state.selectedRouteId !== null && visibleIds.has(state.selectedRouteId);
+
+  for (const r of visible) {
+    const entry = routePolylines.get(r.id);
+    if (!entry) continue;
+    const color = getRouteColor(r);
+    const isSel = r.id === state.selectedRouteId;
+    const isDark = state.basemap === 'esri_dark' || state.basemap === 'google_hyb';
+
+    for (const c of entry.casings) {
+      c.setStyle({
+        color: isDark ? '#0f172a' : '#ffffff',
+        weight: isSel ? 9 : (hasSelection ? 3.5 : 6.2),
+        opacity: isSel ? 0.95 : (hasSelection ? 0.16 : (isDark ? 0.75 : 0.72))
+      });
+      c.addTo(routesLayerGroup);
+    }
+
+    for (const pl of entry.lines) {
+      pl.setStyle({
+        color,
+        weight: isSel ? 5.8 : (hasSelection ? 2.2 : 3.8),
+        opacity: isSel ? 1 : (hasSelection ? 0.22 : (isDark ? 0.94 : 0.9))
+      });
+      pl.addTo(routesLayerGroup);
+    }
+
+    if (state.showLabels && (!hasSelection || isSel)) {
+      entry.labelMarker.setIcon(L.divIcon({
+        className: 'route-pill-label',
+        html: `<div class="route-pill-inner" style="background:${color};color:${getLabelTextColor(color)};border-color:${color === '#F8FAFC' ? '#0F172A' : '#FFFFFF'};transform:translate(-50%,-50%) scale(${isSel ? 1.18 : 0.94});">${r.route}</div>`,
+        iconSize: [0, 0]
+      }));
+      entry.labelMarker.addTo(labelsLayerGroup);
+    }
+  }
+
+  // Render glowing highlight + origin/dest markers for selected route
+  if (hasSelection) {
+    const sel = ROUTES.find(r => r.id === state.selectedRouteId);
+    const color = getRouteColor(sel);
+    for (const chain of sel.chains) {
+      // White halo casing
+      L.polyline(chain, {
+        color: '#ffffff',
+        weight: 10,
+        opacity: 0.92,
+        lineJoin: 'round',
+        lineCap: 'round',
+        interactive: false
+      }).addTo(highlightLayerGroup);
+      // Colored main line
+      L.polyline(chain, {
+        color,
+        weight: 6,
+        opacity: 1,
+        lineJoin: 'round',
+        lineCap: 'round',
+        interactive: false
+      }).addTo(highlightLayerGroup);
+      // Animated white dashes showing flow
+      L.polyline(chain, {
+        color: '#ffffff',
+        weight: 2.2,
+        opacity: 0.85,
+        dashArray: '8, 12',
+        className: 'animated-flow',
+        interactive: false
+      }).addTo(highlightLayerGroup);
+    }
+
+    if (sel.startCoord) {
+      L.circleMarker(sel.startCoord, {
+        radius: 7, color: '#fff', weight: 2.5, fillColor: '#16a34a', fillOpacity: 1
+      }).addTo(highlightLayerGroup);
+      L.marker(sel.startCoord, {
+        icon: L.divIcon({
+          className: 'route-pill-label',
+          html: `<div class="terminal-marker-inner" style="background:#16a34a;">기점 · ${sel.origin}</div>`,
+          iconSize: [0, 0]
+        }),
+        interactive: false,
+        zIndexOffset: 600
+      }).addTo(highlightLayerGroup);
+    }
+    if (sel.endCoord) {
+      L.circleMarker(sel.endCoord, {
+        radius: 7, color: '#fff', weight: 2.5, fillColor: '#dc2626', fillOpacity: 1
+      }).addTo(highlightLayerGroup);
+      L.marker(sel.endCoord, {
+        icon: L.divIcon({
+          className: 'route-pill-label',
+          html: `<div class="terminal-marker-inner" style="background:#dc2626;">종점 · ${sel.dest}</div>`,
+          iconSize: [0, 0]
+        }),
+        interactive: false,
+        zIndexOffset: 600
+      }).addTo(highlightLayerGroup);
+    }
+  }
+
+  updateKPIs(visible);
+}
+
+function updateKPIs(visible) {
+  document.getElementById('kpi-routes').textContent = visible.length;
+  const totalBuses = visible.reduce((s, r) => s + (r.authorized || 0), 0);
+  document.getElementById('kpi-buses').textContent = totalBuses.toLocaleString();
+  const avgDist = visible.length ? (visible.reduce((s, r) => s + r.distance_km, 0) / visible.length).toFixed(1) : '0';
+  document.getElementById('kpi-dist').textContent = avgDist + 'km';
+  const avgInt = visible.length ? Math.round(visible.reduce((s, r) => s + r.min_interval, 0) / visible.length) : 0;
+  document.getElementById('kpi-int').textContent = avgInt + '분';
+}
+
+function renderLegend() {
+  const titleEl = document.getElementById('legend-title');
+  const gridEl = document.getElementById('legend-grid');
+  let mapObj, title;
+  if (state.colorMode === 'type') {
+    mapObj = TYPE_COLORS;
+    title = '범례 · 인천 버스 도색별';
+  } else if (state.colorMode === 'district') {
+    mapObj = DISTRICT_COLORS;
+    title = '범례 · 관할관청별';
+  } else {
+    mapObj = COMPANY_COLORS;
+    title = '범례 · 운수회사별 (9개사)';
+  }
+  titleEl.textContent = title;
+  gridEl.innerHTML = Object.entries(mapObj).map(([k, col]) =>
+    `<div class="legend-item"><span class="legend-swatch" style="background:${col}"></span><span>${k}</span></div>`
+  ).join('');
+}
+
+function renderCompanyChips() {
+  const counts = {};
+  for (const r of ROUTES) counts[r.company] = (counts[r.company] || 0) + 1;
+  const container = document.getElementById('company-chips');
+  container.innerHTML = Object.entries(COMPANY_COLORS).map(([comp, col]) => {
+    const active = state.activeCompanies.has(comp);
+    return `<div class="chip ${active ? '' : 'inactive'}" data-company="${comp}" title="클릭: 토글 · 더블클릭: 이 회사만 보기">
+      <span class="dot" style="background:${col}"></span>
+      <span>${comp} (${counts[comp] || 0})</span>
+    </div>`;
+  }).join('');
+
+  container.querySelectorAll('.chip').forEach(el => {
+    el.addEventListener('click', () => {
+      const c = el.dataset.company;
+      if (state.activeCompanies.has(c)) state.activeCompanies.delete(c);
+      else state.activeCompanies.add(c);
+      renderCompanyChips();
+      renderRouteList();
+      renderMap();
+    });
+    el.addEventListener('dblclick', (e) => {
+      e.preventDefault();
+      const c = el.dataset.company;
+      state.activeCompanies = new Set([c]);
+      renderCompanyChips();
+      renderRouteList();
+      renderMap();
+      fitVisibleBounds();
+    });
+  });
+}
+
+function renderRouteList() {
+  const filtered = getFilteredRoutes();
+  const visibleCount = getVisibleRoutes().length;
+  document.getElementById('list-count-text').textContent =
+    state.checkedRoutes.size > 0
+      ? `비교 모드: ${visibleCount}개 노선 표시 (목록 ${filtered.length}개)`
+      : `${filtered.length}개 노선 표시 중 (클릭: 확대 · 체크: 비교)`;
+
+  const listEl = document.getElementById('route-list');
+  if (!filtered.length) {
+    listEl.innerHTML = '<div style="text-align:center;padding:30px 10px;color:#94a3b8;font-size:13px;">조건에 맞는 노선이 없습니다.</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(r => {
+    const color = getRouteColor(r);
+    const isSel = r.id === state.selectedRouteId;
+    const isChecked = state.checkedRoutes.has(r.id);
+    return `<div class="route-item ${isSel ? 'selected' : ''}" data-id="${r.id}">
+      <input type="checkbox" class="route-chk" data-id="${r.id}" ${isChecked ? 'checked' : ''} title="체크한 노선만 비교 표시" />
+      <div class="route-badge" style="background:${color};color:${getLabelTextColor(color)}">${r.route}</div>
+      <div class="route-info">
+        <div class="route-endpoints" title="${r.origin} ↔ ${r.dest}">${r.origin} ↔ ${r.dest}</div>
+        <div class="route-meta-line">
+          <span class="tag-pill">${r.company}</span>
+          <span class="tag-pill">${r.district}</span>
+          <span>${r.distance_km}km · ${r.min_interval}~${r.max_interval}분</span>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  listEl.querySelectorAll('.route-chk').forEach(chk => {
+    chk.addEventListener('click', (e) => e.stopPropagation());
+    chk.addEventListener('change', (e) => {
+      const id = Number(chk.dataset.id);
+      if (chk.checked) state.checkedRoutes.add(id);
+      else state.checkedRoutes.delete(id);
+      renderRouteList();
+      renderMap();
+    });
+  });
+
+  listEl.querySelectorAll('.route-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const id = Number(item.dataset.id);
+      selectRoute(id, true);
+    });
+  });
+}
+
+function selectRoute(id, fly = false) {
+  state.selectedRouteId = id;
+  const r = ROUTES.find(x => x.id === id);
+  if (!r) return;
+
+  // Ensure route is visible if checked filter was active
+  if (state.checkedRoutes.size > 0 && !state.checkedRoutes.has(id)) {
+    state.checkedRoutes.add(id);
+  }
+
+  renderRouteList();
+  renderMap();
+  openDetailCard(r);
+
+  if (fly) {
+    const b = getRouteBounds(r);
+    if (b) map.flyToBounds(b, { padding: [70, 70], maxZoom: 14, duration: 0.7 });
+  }
+}
+
+function clearSelection() {
+  state.selectedRouteId = null;
+  state.isolateSelected = false;
+  document.getElementById('btn-isolate-toggle').classList.remove('active');
+  document.getElementById('detail-card').classList.remove('open');
+  renderRouteList();
+  renderMap();
+}
+
+function openDetailCard(r) {
+  const card = document.getElementById('detail-card');
+  const head = document.getElementById('dc-head');
+  const color = getRouteColor(r);
+  head.style.background = `linear-gradient(135deg, ${color} 0%, #0f172a 140%)`;
+  document.getElementById('dc-route-num').textContent = `${r.route}번`;
+  document.getElementById('dc-sub').textContent = `${r.company} · ${r.district} · ${r.busType}버스`;
+
+  const srcBadge = r.source === 'osm'
+    ? '<span style="background:#dcfce7;color:#166534;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700;">OSM 실측 노선</span>'
+    : '<span style="background:#e0f2fe;color:#075985;padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700;">주요경유지 도로경로</span>';
+
+  const wpHtml = (r.waypoints || []).map(w => `<span class="wp-chip">${w}</span>`).join('');
+
+  document.getElementById('dc-body').innerHTML = `
+    <div class="dc-endpoints">
+      <div class="dc-ep-row"><span class="ep-tag ep-start">기점</span><span>${r.origin}</span></div>
+      <div class="dc-ep-row"><span class="ep-tag ep-end">종점</span><span>${r.dest}</span></div>
+    </div>
+
+    <div class="dc-stats">
+      <div class="dc-stat"><div class="dc-stat-k">노선인가거리 / 경유정류소</div><div class="dc-stat-v">${r.distance_km} km · ${r.stops}개소</div></div>
+      <div class="dc-stat"><div class="dc-stat-k">배차간격 (최소~최대)</div><div class="dc-stat-v">${r.min_interval} ~ ${r.max_interval}분</div></div>
+      <div class="dc-stat"><div class="dc-stat-k">인가 / 면허 / 예비대수</div><div class="dc-stat-v">${r.authorized}대 / ${r.licensed}대 / 예비 ${r.spare}대</div></div>
+      <div class="dc-stat"><div class="dc-stat-k">운행시간 / 인가운행횟수</div><div class="dc-stat-v">${r.duration_min}분 · 일 ${r.daily_trips}회</div></div>
+      <div class="dc-stat"><div class="dc-stat-k">기점 첫차 ~ 막차</div><div class="dc-stat-v">${r.origin_first || '-'} ~ ${r.origin_last || '-'}</div></div>
+      <div class="dc-stat"><div class="dc-stat-k">종점 첫차 ~ 막차</div><div class="dc-stat-v">${r.dest_first || '-'} ~ ${r.dest_last || '-'}</div></div>
+      <div class="dc-stat"><div class="dc-stat-k">1대당 일 운행횟수 · 거리</div><div class="dc-stat-v">${r.trips_per_bus}회 · ${r.daily_km_per_bus}km</div></div>
+      <div class="dc-stat"><div class="dc-stat-k">1대당 일 운행시간</div><div class="dc-stat-v">${r.daily_hr_per_bus}시간</div></div>
+    </div>
+
+    <div class="dc-section-title">
+      <span>주요 경유 거점</span>
+      ${srcBadge}
+    </div>
+    <div class="dc-waypoints">${wpHtml}</div>
+
+    <div class="dc-actions">
+      <button class="dc-btn primary" id="dc-btn-iso">${state.isolateSelected ? '전체 노선 함께 보기' : '이 노선만 단독 보기'}</button>
+      <button class="dc-btn" id="dc-btn-fit">노선 전체 맞춤</button>
+    </div>
+  `;
+
+  document.getElementById('dc-btn-iso').addEventListener('click', () => {
+    state.isolateSelected = !state.isolateSelected;
+    document.getElementById('btn-isolate-toggle').classList.toggle('active', state.isolateSelected);
+    renderMap();
+    openDetailCard(r);
+  });
+  document.getElementById('dc-btn-fit').addEventListener('click', () => {
+    const b = getRouteBounds(r);
+    if (b) map.flyToBounds(b, { padding: [70, 70], maxZoom: 14, duration: 0.6 });
+  });
+
+  card.classList.add('open');
+}
+
+function fitVisibleBounds() {
+  const vis = getVisibleRoutes();
+  const pts = [];
+  for (const r of vis) {
+    for (const c of r.chains) {
+      for (let i = 0; i < c.length; i += Math.max(1, Math.floor(c.length / 20))) pts.push(c[i]);
+    }
+  }
+  if (pts.length) map.flyToBounds(L.latLngBounds(pts), { padding: [50, 50], duration: 0.7 });
+}
+
+// Populate dropdowns
+function initDropdowns() {
+  const districts = [...new Set(ROUTES.map(r => r.district))];
+  const distSel = document.getElementById('district-filter');
+  districts.forEach(d => {
+    const cnt = ROUTES.filter(r => r.district === d).length;
+    const opt = document.createElement('option');
+    opt.value = d; opt.textContent = `${d} (${cnt})`;
+    distSel.appendChild(opt);
+  });
+
+  const types = ['간선', '지선', '좌석', '광역', '급행', '인천e음', '심야'];
+  const typeSel = document.getElementById('type-filter');
+  types.forEach(t => {
+    const cnt = ROUTES.filter(r => r.busType === t).length;
+    if (!cnt) return;
+    const opt = document.createElement('option');
+    opt.value = t; opt.textContent = `${t}버스 (${cnt})`;
+    typeSel.appendChild(opt);
+  });
+
+  distSel.addEventListener('change', () => { state.district = distSel.value; renderRouteList(); renderMap(); });
+  typeSel.addEventListener('change', () => { state.busType = typeSel.value; renderRouteList(); renderMap(); });
+}
+
+// Wire UI events
+function initEvents() {
+  const searchInput = document.getElementById('search-input');
+  const searchClear = document.getElementById('search-clear');
+  searchInput.addEventListener('input', () => {
+    state.search = searchInput.value;
+    searchClear.style.display = state.search ? 'block' : 'none';
+    renderRouteList();
+    renderMap();
+  });
+  searchClear.addEventListener('click', () => {
+    searchInput.value = '';
+    state.search = '';
+    searchClear.style.display = 'none';
+    renderRouteList();
+    renderMap();
+  });
+
+  document.querySelectorAll('#color-mode-seg .seg-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#color-mode-seg .seg-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      state.colorMode = btn.dataset.mode;
+      renderLegend();
+      renderRouteList();
+      renderMap();
+      if (state.selectedRouteId) {
+        const r = ROUTES.find(x => x.id === state.selectedRouteId);
+        if (r) openDetailCard(r);
+      }
+    });
+  });
+
+  document.getElementById('btn-comp-all').addEventListener('click', () => {
+    state.activeCompanies = new Set(Object.keys(COMPANY_COLORS));
+    renderCompanyChips(); renderRouteList(); renderMap();
+  });
+  document.getElementById('btn-comp-none').addEventListener('click', () => {
+    state.activeCompanies.clear();
+    renderCompanyChips(); renderRouteList(); renderMap();
+  });
+  document.getElementById('btn-show-all-checked').addEventListener('click', () => {
+    state.checkedRoutes.clear();
+    renderRouteList(); renderMap();
+  });
+
+  document.getElementById('dc-close').addEventListener('click', clearSelection);
+  map.on('click', () => {
+    if (state.selectedRouteId !== null && !state.isolateSelected) clearSelection();
+  });
+
+  const sb = document.getElementById('sidebar');
+  const toggleBtn = document.getElementById('toggle-sb-btn');
+  toggleBtn.addEventListener('click', () => {
+    sb.classList.toggle('collapsed');
+    toggleBtn.textContent = sb.classList.contains('collapsed') ? '☰ 목록 펼치기' : '☰ 목록 접기';
+    setTimeout(() => map.invalidateSize(), 300);
+  });
+
+  document.querySelectorAll('.region-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const v = REGION_VIEWS[btn.dataset.view];
+      if (v) map.flyTo(v.center, v.zoom, { duration: 0.7 });
+    });
+  });
+
+  document.getElementById('basemap-select').addEventListener('change', (e) => {
+    state.basemap = e.target.value;
+    map.removeLayer(currentTileLayer);
+    currentTileLayer = BASEMAPS[state.basemap].addTo(map);
+    renderRouteList();
+    renderMap();
+  });
+
+  document.getElementById('btn-toggle-labels').addEventListener('click', (e) => {
+    state.showLabels = !state.showLabels;
+    e.currentTarget.classList.toggle('active', state.showLabels);
+    renderMap();
+  });
+
+  document.getElementById('btn-isolate-toggle').addEventListener('click', (e) => {
+    if (state.selectedRouteId === null) return;
+    state.isolateSelected = !state.isolateSelected;
+    e.currentTarget.classList.toggle('active', state.isolateSelected);
+    renderMap();
+    const r = ROUTES.find(x => x.id === state.selectedRouteId);
+    if (r) openDetailCard(r);
+  });
+
+  document.getElementById('btn-reset-view').addEventListener('click', () => {
+    state.activeCompanies = new Set(Object.keys(COMPANY_COLORS));
+    state.district = 'ALL';
+    state.busType = 'ALL';
+    state.search = '';
+    state.checkedRoutes.clear();
+    state.isolateSelected = false;
+    state.selectedRouteId = null;
+    document.getElementById('search-input').value = '';
+    document.getElementById('search-clear').style.display = 'none';
+    document.getElementById('district-filter').value = 'ALL';
+    document.getElementById('type-filter').value = 'ALL';
+    document.getElementById('btn-isolate-toggle').classList.remove('active');
+    document.getElementById('detail-card').classList.remove('open');
+    renderCompanyChips();
+    renderRouteList();
+    renderMap();
+    map.flyTo(REGION_VIEWS.all.center, REGION_VIEWS.all.zoom, { duration: 0.7 });
+  });
+}
+
+// Boot
+initDropdowns();
+initEvents();
+buildMapLayers();
+renderCompanyChips();
+renderLegend();
+renderRouteList();
+renderMap();
+</script>
+</body>
+</html>
